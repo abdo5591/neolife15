@@ -60,7 +60,9 @@
   #canvasWrap{position:absolute;top:0;left:0;transform-origin:0 0;box-shadow:0 2px 24px rgba(0,0,0,.18)}
   #planCanvas{display:block;background:#fff}
   #markerSvg{position:absolute;top:0;left:0;overflow:visible}
-  .marker{cursor:pointer}
+  .marker{cursor:grab}
+  .marker.dragging{cursor:grabbing}
+  .marker.dragging circle:first-child{filter:brightness(1.25)}
   .marker:hover circle:first-child{filter:brightness(1.15)}
   .marker text{font:700 11px sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   .marker .qtybadge{fill:#fff}
@@ -132,6 +134,7 @@
   .modalTabs button{background:#f1f5f9;border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:12.5px}
   .modalTabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
   #legendBody{overflow-y:auto;flex:1}
+  #customizeBody{overflow-y:auto;flex:1;min-height:0}
   table.legend{width:100%;border-collapse:collapse}
   table.legend th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--ink-2);padding:6px 8px;border-bottom:2px solid var(--border)}
   table.legend td{padding:8px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}

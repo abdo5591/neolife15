@@ -25,6 +25,7 @@
   let catalogMode = 'systems';       // 'systems' | 'full'
   let openSystemIds = new Set();     // which system rows are expanded in the sidebar
   let customizeDraft = null;         // working copy of systemsData while the Customize modal is open
+  let markerDrag = null;             // in-progress drag of a placed marker: {floor, placement, startX, startY, startPx, startPy, moved, g}
 
   const $ = (sel) => document.querySelector(sel);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -51,7 +52,10 @@
 
   async function loadSystems() {
     try {
-      const res = await fetch('systems.json');
+      // goes through save_systems.php (a dynamic PHP response, never cached by the
+      // host's CDN) rather than the static systems.json file, so a save made via
+      // the Customize modal is reflected immediately on the next load for everyone
+      const res = await fetch('save_systems.php', { cache: 'no-store' });
       systemsData = await res.json();
     } catch (e) {
       systemsData = { groups: [] };
@@ -71,6 +75,11 @@
     await loadSystems();
     renderSidebar();
     bindUI();
+    const draft = await loadDraft();
+    if (draft && (draft.floors || []).length) {
+      restoreDraftPayload(draft);
+      toast('تم استرجاع آخر مسودة لم تُحفظ');
+    }
     if (window.claude && window.claude.use) {
       try { downloadsCap = await window.claude.use('downloads'); } catch (e) { downloadsCap = null; }
     }
@@ -341,6 +350,7 @@
     $('#emptyState').classList.add('hidden');
     $('#viewport').classList.remove('hidden');
     $('#zoomCtrl').classList.remove('hidden');
+    scheduleDraftSave();
   }
 
   function renderFloorTabs() {
@@ -351,7 +361,7 @@
       const tab = el('div', 'floortab' + (f.id === currentFloorId ? ' active' : ''));
       tab.innerHTML = `<span class="tabname" contenteditable="true" spellcheck="false">${escapeHtml(f.name)}</span><span class="closeTab"><i class="fa-solid fa-xmark"></i></span>`;
       tab.querySelector('.tabname').addEventListener('click', (e) => e.stopPropagation());
-      tab.querySelector('.tabname').addEventListener('blur', (e) => { f.name = e.target.textContent.trim() || f.name; });
+      tab.querySelector('.tabname').addEventListener('blur', (e) => { f.name = e.target.textContent.trim() || f.name; scheduleDraftSave(); });
       tab.querySelector('.tabname').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
       tab.querySelector('.closeTab').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -363,6 +373,7 @@
           else { $('#viewport').classList.add('hidden'); $('#zoomCtrl').classList.add('hidden'); $('#emptyState').classList.remove('hidden'); }
         }
         renderFloorTabs();
+        scheduleDraftSave();
       });
       tab.addEventListener('click', () => switchFloor(f.id));
       bar.insertBefore(tab, addBtn);
@@ -429,7 +440,12 @@
         inner += `<circle class="qtybadge" cx="10" cy="-10" r="8" stroke="${type.color}" stroke-width="1.5"/><text class="qtytext" x="10" y="-10">${p.qty}</text>`;
       }
       g.innerHTML = inner;
-      g.addEventListener('click', (e) => { e.stopPropagation(); openPopup(floor, p); });
+      g.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        markerDrag = { floor, placement: p, startX: e.clientX, startY: e.clientY, startPx: p.x, startPy: p.y, moved: false, g };
+        g.classList.add('dragging');
+      });
       svg.appendChild(g);
     });
   }
@@ -455,11 +471,11 @@
     $('#popupReplace').classList.add('hidden');
     $('#popupOverlay').classList.remove('hidden');
 
-    $('#qtyMinus').onclick = () => { placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); };
-    $('#qtyPlus').onclick = () => { placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); };
+    $('#qtyMinus').onclick = () => { placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); };
+    $('#qtyPlus').onclick = () => { placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); };
     $('#btnDelete').onclick = () => {
       floor.placements = floor.placements.filter(p => p.id !== placement.id);
-      closePopup(); renderMarkers(); renderFloorStats();
+      closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave();
     };
     $('#btnReplace').onclick = () => {
       $('#popupMain').classList.add('hidden');
@@ -467,11 +483,11 @@
       $('#replaceSearch').value = '';
       renderCatalogList('', $('#replaceList'), (newC) => {
         placement.code = newC.code;
-        closePopup(); renderMarkers(); renderFloorStats();
+        closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave();
       });
       $('#replaceSearch').oninput = (e) => renderCatalogList(e.target.value, $('#replaceList'), (newC) => {
         placement.code = newC.code;
-        closePopup(); renderMarkers(); renderFloorStats();
+        closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave();
       });
     };
   }
@@ -642,6 +658,72 @@
       $('#emptyState').classList.remove('hidden');
     }
     toast('Project loaded');
+    scheduleDraftSave();
+  }
+
+  // ---------- draft autosave (survives refresh/close without an explicit Save) ----------
+  const DRAFT_DB_NAME = 'neolife_draft_db', DRAFT_STORE = 'draft', DRAFT_KEY = 'current';
+  let draftSaveTimer = null;
+  function openDraftDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error('indexedDB unavailable')); return; }
+      const req = indexedDB.open(DRAFT_DB_NAME, 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore(DRAFT_STORE); };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function saveDraftNow() {
+    try {
+      const db = await openDraftDb();
+      const payload = {
+        name: ($('#projectName') && $('#projectName').value) || 'Untitled Project',
+        sources: Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.bytes])),
+        floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements })),
+        savedAt: Date.now(),
+      };
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DRAFT_STORE, 'readwrite');
+        tx.objectStore(DRAFT_STORE).put(payload, DRAFT_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch (e) { /* best effort — private browsing / quota / no indexedDB: ignore */ }
+  }
+  function scheduleDraftSave() {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraftNow, 600);
+  }
+  async function loadDraft() {
+    try {
+      const db = await openDraftDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(DRAFT_STORE, 'readonly');
+        const req = tx.objectStore(DRAFT_STORE).get(DRAFT_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (e) { return null; }
+  }
+  function restoreDraftPayload(payload) {
+    sources = {}; floors = []; srcCounter = 0; floorCounter = 0; currentFloorId = null;
+    for (const [id, bytes] of Object.entries(payload.sources || {})) {
+      sources[id] = { bytes: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), pdfDoc: null };
+      const n = parseInt(id.slice(1)); if (n > srcCounter) srcCounter = n;
+    }
+    floors = (payload.floors || []).map(f => {
+      const n = parseInt(f.id.slice(1)); if (n > floorCounter) floorCounter = n;
+      (f.placements || []).forEach(p => { if (!p.id) p.id = 'p' + (++placementCounter); });
+      return f;
+    });
+    if ($('#projectName')) $('#projectName').value = payload.name || 'Untitled Project';
+    renderFloorTabs();
+    if (floors.length) {
+      $('#emptyState').classList.add('hidden');
+      $('#viewport').classList.remove('hidden');
+      $('#zoomCtrl').classList.remove('hidden');
+      switchFloor(floors[0].id);
+    }
   }
 
   // ---------- UI binding ----------
@@ -670,6 +752,7 @@
     $('#btnSaveProject').addEventListener('click', saveProject);
     $('#btnLoadProject').addEventListener('click', () => $('#fileInputProject').click());
     $('#fileInputProject').addEventListener('change', (e) => { if (e.target.files[0]) loadProjectFile(e.target.files[0]); e.target.value = ''; });
+    $('#projectName').addEventListener('input', scheduleDraftSave);
 
     $('#closePopup').addEventListener('click', closePopup);
     $('#popupOverlay').addEventListener('click', (e) => { if (e.target.id === 'popupOverlay') closePopup(); });
@@ -744,7 +827,33 @@
         if (localX < 0 || localY < 0 || localX > pageNaturalW || localY > pageNaturalH) return;
         const floor = currentFloor();
         floor.placements.push({ id: 'p' + (++placementCounter), code: armedCode, qty: 1, x: localX / pageNaturalW, y: localY / pageNaturalH });
-        renderMarkers(); renderFloorStats();
+        renderMarkers(); renderFloorStats(); scheduleDraftSave();
+      }
+    });
+
+    // drag an already-placed marker to reposition it, without deleting/replacing it
+    window.addEventListener('mousemove', (e) => {
+      if (!markerDrag) return;
+      const dx = (e.clientX - markerDrag.startX) / zoom;
+      const dy = (e.clientY - markerDrag.startY) / zoom;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) markerDrag.moved = true;
+      if (markerDrag.moved && pageNaturalW && pageNaturalH) {
+        const nx = Math.min(Math.max(markerDrag.startPx + dx / pageNaturalW, 0), 1);
+        const ny = Math.min(Math.max(markerDrag.startPy + dy / pageNaturalH, 0), 1);
+        markerDrag.placement.x = nx;
+        markerDrag.placement.y = ny;
+        markerDrag.g.setAttribute('transform', `translate(${nx * pageNaturalW},${ny * pageNaturalH})`);
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (!markerDrag) return;
+      const md = markerDrag;
+      markerDrag = null;
+      md.g.classList.remove('dragging');
+      if (md.moved) {
+        renderMarkers(); renderFloorStats(); scheduleDraftSave();
+      } else {
+        openPopup(md.floor, md.placement);
       }
     });
 
