@@ -17,7 +17,9 @@
   let selectedMarkerId = null;
   let zoom = 1, panX = 0, panY = 0;
   let pageNaturalW = 0, pageNaturalH = 0;
-  let markerScale = 1; // scales marker icons to the current floor's own PDF coordinate scale (plans vary a lot in native point size)
+  let markerScale = 1; // keeps marker icons a constant on-screen size regardless of zoom or the PDF's native point scale (see updateMarkerScale)
+  const MARKER_BASE_DIAM = 26; // symbols.js draws the marker circle at r=13 (diameter 26 SVG units) at scale(1)
+  const MARKER_TARGET_PX = 24; // desired on-screen diameter in CSS pixels, at any zoom level, on any PDF
   let downloadsCap = null;
   let srcCounter = 0, floorCounter = 0, placementCounter = 0;
   let imageMap = {};           // filename -> data: URI (loaded from bundles/*.json)
@@ -396,11 +398,6 @@
     const page = await doc.getPage(floor.pageNum);
     const vp1 = page.getViewport({ scale: 1 });
     pageNaturalW = vp1.width; pageNaturalH = vp1.height;
-    // marker icons are drawn at a fixed internal size (~13 units); plans can be exported at very
-    // different native point scales, so size markers relative to this floor's own page diagonal
-    // instead of using that fixed size directly — otherwise they look huge on a "small" PDF and
-    // tiny on a "large" one (or vice versa).
-    markerScale = Math.max(0.35, Math.min(3.5, Math.hypot(pageNaturalW, pageNaturalH) / 2000));
 
     const renderScale = 2; // crisp raster
     const vp = page.getViewport({ scale: renderScale });
@@ -430,6 +427,28 @@
     panX = (stage.clientWidth - pageNaturalW * zoom) / 2;
     panY = (stage.clientHeight - pageNaturalH * zoom) / 2;
     applyTransform();
+    updateMarkerScale();
+  }
+  // Markers live inside #canvasWrap, which gets CSS-scaled by `zoom` along with the whole plan —
+  // so without this, a marker's apparent size would change with both the zoom level AND this
+  // PDF's own native point scale (some plans are a few hundred points wide, others tens of
+  // thousands), which is what made icons look right on one plan and way too big/small on another.
+  // Counter-scaling by 1/zoom here cancels that out, so every marker is always MARKER_TARGET_PX
+  // CSS pixels across, on any PDF, at any zoom level — call this whenever `zoom` changes.
+  function updateMarkerScale() {
+    markerScale = (MARKER_TARGET_PX / MARKER_BASE_DIAM) / zoom;
+    document.querySelectorAll('#markerSvg .marker').forEach(g => {
+      const nx = parseFloat(g.dataset.nx), ny = parseFloat(g.dataset.ny);
+      if (Number.isFinite(nx) && Number.isFinite(ny)) {
+        g.setAttribute('transform', `translate(${nx * pageNaturalW},${ny * pageNaturalH}) scale(${markerScale})`);
+      }
+    });
+  }
+  let markerScaleRaf = null;
+  function scheduleMarkerScaleUpdate() {
+    // mouse-wheel zoom fires many events per second; coalesce into one update per frame
+    if (markerScaleRaf) return;
+    markerScaleRaf = requestAnimationFrame(() => { markerScaleRaf = null; updateMarkerScale(); });
   }
   function applyTransform() {
     $('#canvasWrap').style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
@@ -446,6 +465,7 @@
       const type = classify(cat ? cat.name : '');
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'marker');
+      g.dataset.nx = p.x; g.dataset.ny = p.y;
       g.setAttribute('transform', `translate(${p.x * pageNaturalW},${p.y * pageNaturalH}) scale(${markerScale})`);
       let inner = markerGroup(type.key, type.color);
       if (p.qty > 1) {
@@ -834,8 +854,8 @@
     });
 
     // zoom controls
-    $('#zoomIn').addEventListener('click', () => { zoom *= 1.2; applyTransform(); });
-    $('#zoomOut').addEventListener('click', () => { zoom /= 1.2; applyTransform(); });
+    $('#zoomIn').addEventListener('click', () => { zoom *= 1.2; applyTransform(); updateMarkerScale(); });
+    $('#zoomOut').addEventListener('click', () => { zoom /= 1.2; applyTransform(); updateMarkerScale(); });
     $('#zoomReset').addEventListener('click', fitToContainer);
     window.addEventListener('resize', () => { if (currentFloor()) fitToContainer(); });
 
@@ -852,6 +872,7 @@
       panX = mx - ((mx - panX) * (zoom / before));
       panY = my - ((my - panY) * (zoom / before));
       applyTransform();
+      scheduleMarkerScaleUpdate();
     }, { passive: false });
 
     // click-to-place / drag-to-pan
@@ -892,6 +913,7 @@
         const ny = Math.min(Math.max(markerDrag.startPy + dy / pageNaturalH, 0), 1);
         markerDrag.placement.x = nx;
         markerDrag.placement.y = ny;
+        markerDrag.g.dataset.nx = nx; markerDrag.g.dataset.ny = ny;
         markerDrag.g.setAttribute('transform', `translate(${nx * pageNaturalW},${ny * pageNaturalH}) scale(${markerScale})`);
       }
     });
