@@ -22,6 +22,20 @@ jobs:
           mkdir -p ~/.ssh
           ssh-keyscan -p 65002 72.60.105.78 >> ~/.ssh/known_hosts
 
+      - name: Cache-bust versioned asset references
+        # Hostinger's CDN serves app.js/symbols.js with its own fixed
+        # "public, max-age=604800" policy for compressed static assets,
+        # regardless of any Cache-Control header our own .htaccess sends for
+        # them — so after a deploy, anyone whose browser already cached the
+        # old app.js can keep running it for up to 7 days even right after a
+        # CDN cache flush. A query string makes it a brand-new URL every
+        # deploy, which is never a cache hit either way, so this sidesteps
+        # the problem entirely instead of fighting the CDN's policy.
+        run: |
+          v="${GITHUB_SHA::12}"
+          sed -i -E "s/(src=\"(app|symbols)\.js)(\"|\?[^\"]*\")/\1?v=${v}\"/g" index.html
+          grep -n '\.js' index.html
+
       - name: Deploy via rsync over SSH
         run: |
           rsync -avz \
