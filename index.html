@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEO LIFE — Floor Plan Device Placement</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+  :root{
+    --bg:#0f172a; --panel:#ffffff; --panel-2:#f8fafc; --border:#e2e8f0;
+    --ink:#0f172a; --ink-2:#64748b; --accent:#2563eb; --accent-ink:#ffffff;
+    --good:#16a34a; --warn:#d97706; --danger:#dc2626;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--panel-2);display:flex;flex-direction:column;overflow:hidden}
+  button{font-family:inherit;cursor:pointer}
+  input,button{font-size:14px}
+  .hidden{display:none !important}
+
+  /* ---- Top bar ---- */
+  #topbar{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--bg);color:#fff;flex:0 0 auto;z-index:20}
+  #topbar .brand{font-weight:700;font-size:15px;letter-spacing:.3px;white-space:nowrap}
+  #topbar .brand span{color:#60a5fa}
+  #projectName{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:7px;padding:7px 10px;min-width:220px}
+  #projectName::placeholder{color:rgba(255,255,255,.5)}
+  .spacer{flex:1}
+  .topbtn{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:7px;padding:7px 12px;white-space:nowrap}
+  .topbtn:hover{background:rgba(255,255,255,.16)}
+  .topbtn.primary{background:var(--accent);border-color:var(--accent)}
+  .topbtn.primary:hover{background:#1d4ed8}
+  #fileInputFloor{display:none}
+  #fileInputProject{display:none}
+
+  /* ---- Floor tabs ---- */
+  #floorbar{display:flex;align-items:center;gap:4px;padding:8px 16px;background:#1e293b;flex:0 0 auto;overflow-x:auto}
+  .floortab{display:flex;align-items:center;gap:8px;background:#334155;color:#cbd5e1;border-radius:8px 8px 0 0;padding:8px 14px;white-space:nowrap;border:1px solid transparent}
+  .floortab.active{background:var(--panel-2);color:var(--ink);font-weight:600}
+  .floortab .tabname{outline:none}
+  .floortab .closeTab{opacity:.6;font-size:12px;padding:2px}
+  .floortab .closeTab:hover{opacity:1;color:var(--danger)}
+  #addFloorTab{color:#cbd5e1;background:transparent;border:1px dashed #475569;border-radius:8px;padding:7px 12px}
+  #addFloorTab:hover{color:#fff;border-color:#94a3b8}
+
+  /* ---- Main layout ---- */
+  #main{flex:1;display:flex;min-height:0}
+  #stage{flex:1;position:relative;overflow:hidden;background:
+      linear-gradient(45deg,#eef1f5 25%,transparent 25%),
+      linear-gradient(-45deg,#eef1f5 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#eef1f5 75%),
+      linear-gradient(-45deg,transparent 75%,#eef1f5 75%);
+    background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0px;background-color:#f4f6f9}
+  #emptyState{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:var(--ink-2)}
+  #emptyState i{font-size:46px;opacity:.3}
+  #emptyState button{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:12px 20px;font-weight:600;font-size:15px}
+
+  #viewport{position:absolute;inset:0;cursor:default}
+  #viewport.armed{cursor:crosshair}
+  #canvasWrap{position:absolute;top:0;left:0;transform-origin:0 0;box-shadow:0 2px 24px rgba(0,0,0,.18)}
+  #planCanvas{display:block;background:#fff}
+  #markerSvg{position:absolute;top:0;left:0;overflow:visible}
+  .marker{cursor:pointer}
+  .marker:hover circle:first-child{filter:brightness(1.15)}
+  .marker text{font:700 11px sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  .marker .qtybadge{fill:#fff}
+  .marker .qtytext{font:700 10px sans-serif;fill:#0f172a;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+
+  #zoomCtrl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--border);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);z-index:5}
+  #zoomCtrl button{width:38px;height:38px;border:none;background:#fff;font-size:16px;color:var(--ink)}
+  #zoomCtrl button:hover{background:#f1f5f9}
+  #zoomCtrl button+button{border-top:1px solid var(--border)}
+
+  #armedBanner{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--accent);color:#fff;padding:9px 16px;border-radius:999px;font-weight:600;font-size:13px;display:flex;align-items:center;gap:10px;box-shadow:0 4px 14px rgba(37,99,235,.35);z-index:6}
+  #armedBanner button{background:rgba(255,255,255,.2);border:none;color:#fff;border-radius:999px;padding:4px 10px;font-size:12px}
+
+  /* ---- Sidebar ---- */
+  #sidebar{width:320px;flex:0 0 320px;background:#fff;border-left:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+  #sidebar .sechead{padding:12px 14px 8px;font-weight:700;font-size:13px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.04em}
+  #searchWrap{padding:0 14px 10px}
+  #searchBox{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px}
+  #catList{flex:1;overflow-y:auto;padding:0 8px 8px}
+  .catItem{display:flex;gap:10px;align-items:center;padding:8px;border-radius:9px;border:1px solid transparent}
+  .catItem:hover{background:var(--panel-2)}
+  .catItem.selected{background:#eff6ff;border-color:#bfdbfe}
+  .catItem img,.catItem .noimg{width:40px;height:40px;border-radius:7px;object-fit:cover;background:#f1f5f9;flex:0 0 auto}
+  .catItem .noimg{display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:16px}
+  .catItem .meta{min-width:0;flex:1}
+  .catItem .pname{font-size:12.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .catItem .pcode{font-size:10.5px;color:var(--ink-2)}
+  .catItem .pprice{font-size:12px;font-weight:700;color:var(--good);white-space:nowrap}
+  #catEmpty{padding:30px 14px;text-align:center;color:var(--ink-2);font-size:13px}
+  #floorStats{padding:10px 14px;border-top:1px solid var(--border);font-size:12.5px;color:var(--ink-2)}
+  #floorStats b{color:var(--ink)}
+
+  /* ---- Popup ---- */
+  .overlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:100}
+  .popup{background:#fff;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25);max-width:92vw}
+  #devicePopup{width:340px;padding:18px}
+  .dp-head{display:flex;gap:12px;margin-bottom:12px}
+  .dp-head img,.dp-head .noimg{width:72px;height:72px;border-radius:10px;object-fit:cover;background:#f1f5f9;flex:0 0 auto}
+  .dp-head .noimg{display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:24px}
+  .dp-name{font-weight:700;font-size:14.5px;line-height:1.3;margin-bottom:4px}
+  .dp-code{font-size:12px;color:var(--ink-2);margin-bottom:4px}
+  .dp-price{font-weight:700;color:var(--good)}
+  .dp-row{display:flex;align-items:center;justify-content:space-between;margin:14px 0}
+  .qtystepper{display:flex;align-items:center;gap:0;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .qtystepper button{width:34px;height:34px;border:none;background:#f8fafc;font-size:16px}
+  .qtystepper button:hover{background:#eef2f7}
+  .qtystepper span{width:40px;text-align:center;font-weight:700}
+  .dp-actions{display:flex;gap:8px;margin-top:6px}
+  .btn{border:none;border-radius:8px;padding:10px 14px;font-weight:600;font-size:13px;flex:1;text-align:center}
+  .btn.ghost{background:#f1f5f9;color:var(--ink)}
+  .btn.ghost:hover{background:#e2e8f0}
+  .btn.danger{background:#fee2e2;color:var(--danger)}
+  .btn.danger:hover{background:#fecaca}
+  .btn.primary{background:var(--accent);color:#fff}
+  .btn.primary:hover{background:#1d4ed8}
+  #closePopup,.closeModal{position:absolute;top:12px;right:12px;width:28px;height:28px;border:none;background:#f1f5f9;border-radius:999px;color:var(--ink-2)}
+  #closePopup:hover,.closeModal:hover{background:#e2e8f0}
+  #devicePopup{position:relative}
+
+  /* ---- Replace mode inside popup ---- */
+  #replaceSearch{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
+  #replaceList{max-height:260px;overflow-y:auto}
+
+  /* ---- Legend / CSV modal ---- */
+  .bigmodal{width:720px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column;position:relative;padding:22px}
+  .bigmodal h2{margin:0 0 4px;font-size:18px}
+  .bigmodal .sub{color:var(--ink-2);font-size:13px;margin-bottom:14px}
+  .modalTabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .modalTabs button{background:#f1f5f9;border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:12.5px}
+  .modalTabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  #legendBody{overflow-y:auto;flex:1}
+  table.legend{width:100%;border-collapse:collapse}
+  table.legend th{text-align:left;font-size:11px;text-transform:uppercase;color:var(--ink-2);padding:6px 8px;border-bottom:2px solid var(--border)}
+  table.legend td{padding:8px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+  table.legend img,.legend .noimg{width:40px;height:40px;border-radius:7px;object-fit:cover;background:#f1f5f9}
+  table.legend .noimg{display:flex;align-items:center;justify-content:center;color:#cbd5e1}
+  .symcell{display:flex;align-items:center;justify-content:center}
+  .legend-actions{display:flex;gap:8px;margin-top:14px}
+
+  #csvOut{width:100%;height:200px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;border:1px solid var(--border);border-radius:8px;padding:10px;resize:vertical}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="brand">NEO LIFE <span>Plan&nbsp;Placement</span></div>
+  <input id="projectName" placeholder="Project name…" value="Untitled Project">
+  <div class="spacer"></div>
+  <button class="topbtn" id="btnLoadProject"><i class="fa-solid fa-folder-open"></i> Load</button>
+  <button class="topbtn" id="btnSaveProject"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+  <button class="topbtn" id="btnLegend"><i class="fa-solid fa-list-check"></i> Generate Legend</button>
+  <button class="topbtn primary" id="btnExportCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+</div>
+
+<div id="floorbar">
+  <!-- floor tabs injected here -->
+  <button id="addFloorTab"><i class="fa-solid fa-plus"></i> Add Floor</button>
+</div>
+
+<div id="main">
+  <div id="stage">
+    <div id="emptyState">
+      <i class="fa-solid fa-building"></i>
+      <div>Upload a floor-plan PDF to get started</div>
+      <button id="btnEmptyUpload"><i class="fa-solid fa-upload"></i> Upload Floor Plan(s)</button>
+    </div>
+    <div id="viewport" class="hidden">
+      <div id="canvasWrap">
+        <canvas id="planCanvas"></canvas>
+        <svg id="markerSvg"></svg>
+      </div>
+    </div>
+    <div id="zoomCtrl" class="hidden">
+      <button id="zoomIn">+</button>
+      <button id="zoomReset"><i class="fa-solid fa-expand"></i></button>
+      <button id="zoomOut">−</button>
+    </div>
+    <div id="armedBanner" class="hidden">
+      <span id="armedLabel"></span>
+      <button id="btnDisarm">Done</button>
+    </div>
+  </div>
+
+  <div id="sidebar">
+    <div class="sechead">Device Catalog</div>
+    <div id="searchWrap"><input id="searchBox" placeholder="Search by name, code, or category…"></div>
+    <div id="catList"></div>
+    <div id="floorStats"></div>
+  </div>
+</div>
+
+<input type="file" id="fileInputFloor" accept="application/pdf" multiple>
+<input type="file" id="fileInputProject" accept="application/json">
+
+<!-- Device detail / edit popup -->
+<div id="popupOverlay" class="overlay hidden">
+  <div id="devicePopup" class="popup">
+    <button id="closePopup" class="closeModal"><i class="fa-solid fa-xmark"></i></button>
+    <div id="popupMain">
+      <div class="dp-head">
+        <div id="dpImgWrap"></div>
+        <div>
+          <div class="dp-name" id="dpName"></div>
+          <div class="dp-code" id="dpCode"></div>
+          <div class="dp-price" id="dpPrice"></div>
+        </div>
+      </div>
+      <div class="dp-row">
+        <span>Quantity</span>
+        <div class="qtystepper">
+          <button id="qtyMinus">−</button>
+          <span id="qtyVal">1</span>
+          <button id="qtyPlus">+</button>
+        </div>
+      </div>
+      <div class="dp-actions">
+        <button class="btn ghost" id="btnReplace"><i class="fa-solid fa-right-left"></i> Replace</button>
+        <button class="btn danger" id="btnDelete"><i class="fa-solid fa-trash"></i> Delete</button>
+      </div>
+    </div>
+    <div id="popupReplace" class="hidden">
+      <div class="sechead" style="padding-left:0">Choose replacement</div>
+      <input id="replaceSearch" placeholder="Search catalog…">
+      <div id="replaceList"></div>
+      <div class="dp-actions" style="margin-top:10px">
+        <button class="btn ghost" id="btnCancelReplace">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Legend modal -->
+<div id="legendOverlay" class="overlay hidden">
+  <div class="popup bigmodal">
+    <button class="closeModal" id="closeLegend"><i class="fa-solid fa-xmark"></i></button>
+    <h2>Floor Legends</h2>
+    <div class="sub">Symbol, product and quantity used on each floor</div>
+    <div class="modalTabs" id="legendTabs"></div>
+    <div id="legendBody"></div>
+    <div class="legend-actions">
+      <button class="btn ghost" id="btnCopyLegend"><i class="fa-regular fa-copy"></i> Copy as Text</button>
+      <button class="btn primary" id="btnDownloadLegend"><i class="fa-solid fa-download"></i> Download Legend</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSV modal -->
+<div id="csvOverlay" class="overlay hidden">
+  <div class="popup bigmodal" style="width:560px">
+    <button class="closeModal" id="closeCsv"><i class="fa-solid fa-xmark"></i></button>
+    <h2>Export CSV</h2>
+    <div class="sub">Product code + quantity, combined across all floors — paste into Daftra</div>
+    <textarea id="csvOut" readonly></textarea>
+    <div class="legend-actions">
+      <button class="btn ghost" id="btnCopyCsv"><i class="fa-regular fa-copy"></i> Copy to Clipboard</button>
+      <button class="btn primary" id="btnDownloadCsv"><i class="fa-solid fa-download"></i> Download CSV</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="symbols.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
