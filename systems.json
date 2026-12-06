@@ -6,7 +6,7 @@
    "systems": [
     {
      "id": "sys_cl_4gang_a",
-     "label_ar": "مفتاح 4 مجموعات",
+     "label_ar": "4 Gang Switch",
      "icon": "system_icons/sys_cl_4gang_a.png",
      "codes": [
       "SO-S1-4GF-WH",
@@ -19,7 +19,7 @@
     },
     {
      "id": "sys_cl_g32",
-     "label_ar": "بوابة G32",
+     "label_ar": "G32",
      "icon": "system_icons/sys_cl_g32.png",
      "codes": [
       "AK-G32",
@@ -28,7 +28,7 @@
     },
     {
      "id": "sys_cl_4gang_b",
-     "label_ar": "مفتاح لمس 4 مجموعات",
+     "label_ar": "4 Gang Switch",
      "icon": "system_icons/sys_cl_4gang_b.png",
      "codes": [
       "TYSH-Z2423-39093-11-1",
@@ -41,7 +41,7 @@
     },
     {
      "id": "sys_cl_waterheater",
-     "label_ar": "تحكم سخان الماء",
+     "label_ar": "WATER HEATER",
      "icon": "system_icons/sys_cl_waterheater.png",
      "codes": [
       "TYSH-B23-39092-11-1",
@@ -51,7 +51,7 @@
     },
     {
      "id": "sys_cl_hypanel8",
-     "label_ar": "شاشة تحكم 8 بوصة",
+     "label_ar": "Hypanel 8\"",
      "icon": "system_icons/sys_cl_hypanel8.png",
      "codes": [
       "CHTI-7.0/120.1.23-GR",
@@ -63,7 +63,7 @@
     },
     {
      "id": "sys_cl_hypanel10",
-     "label_ar": "شاشة تحكم 10 بوصة",
+     "label_ar": "Hypanel 10\"",
      "icon": "system_icons/sys_cl_hypanel10.png",
      "codes": [
       "CHTI-10.1/240.1.21-BK",
@@ -74,7 +74,7 @@
     },
     {
      "id": "sys_cl_hypanel12",
-     "label_ar": "شاشة تحكم 12 بوصة",
+     "label_ar": "Hypanel 12\"",
      "icon": "system_icons/sys_cl_hypanel12.png",
      "codes": [
       "CHTI-13.1/240.1.21-BK",
@@ -87,7 +87,7 @@
     },
     {
      "id": "sys_cl_curtain",
-     "label_ar": "موتور ستارة",
+     "label_ar": "Curtain",
      "icon": "system_icons/sys_cl_curtain.png",
      "codes": [
       "MP82-T/G4-39153-11-1",
@@ -98,7 +98,7 @@
     },
     {
      "id": "sys_cl_curtaintrack",
-     "label_ar": "سكة ستارة",
+     "label_ar": "Curtain Track",
      "icon": "system_icons/sys_cl_curtaintrack.png",
      "codes": [
       "CT2545-39169-11-1"
@@ -106,7 +106,7 @@
     },
     {
      "id": "sys_cl_screenthermo",
-     "label_ar": "ثرموستات بشاشة",
+     "label_ar": "Thermostat with Screen",
      "icon": "system_icons/sys_cl_screenthermo.png",
      "codes": [
       "INT-RPT3-0101B1",
@@ -117,7 +117,7 @@
     },
     {
      "id": "sys_cl_thermo",
-     "label_ar": "ثرموستات",
+     "label_ar": "Thermostat",
      "icon": "system_icons/sys_cl_thermo.png",
      "codes": [
       "86854",
@@ -127,7 +127,7 @@
     },
     {
      "id": "sys_cl_ir22",
-     "label_ar": "بوابة أشعة تحت حمراء (IR)",
+     "label_ar": "IR Gateway",
      "icon": "system_icons/sys_cl_ir22.png",
      "codes": [
       "BTIRF-02/00.2",
@@ -136,13 +136,13 @@
     },
     {
      "id": "sys_cl_g31",
-     "label_ar": "بوابة G31",
+     "label_ar": "G31",
      "icon": "system_icons/sys_cl_g31.png",
      "codes": []
     },
     {
      "id": "sys_cl_motionsensor",
-     "label_ar": "حساس حركة",
+     "label_ar": "Motion Sensor",
      "icon": "system_icons/sys_cl_motionsensor.png",
      "codes": [
       "MIR-IR100-TY-39009-11-1",
@@ -152,7 +152,7 @@
     },
     {
      "id": "sys_cl_gassensor",
-     "label_ar": "حساس غاز",
+     "label_ar": "Gas Sensor",
      "icon": "system_icons/sys_cl_gassensor.png",
      "codes": [
       "MIR-GA100-TY-39010-11-1"
@@ -160,7 +160,7 @@
     },
     {
      "id": "sys_cl_smokesensor",
-     "label_ar": "حساس دخان",
+     "label_ar": "Smoke Sensor",
      "icon": "system_icons/sys_cl_smokesensor.png",
      "codes": [
       "MIR-SM100-TY-39004-11-1",
@@ -169,7 +169,7 @@
     },
     {
      "id": "sys_cl_sl50lock",
-     "label_ar": "قفل SL50",
+     "label_ar": "SL50 Lock",
      "icon": "system_icons/sys_cl_sl50lock.png",
      "codes": [
       "SL50-00968P11"
@@ -183,7 +183,7 @@
    "systems": [
     {
      "id": "sys_sn_accesspoint",
-     "label_ar": "نقطة وصول واي فاي",
+     "label_ar": "Access Point",
      "icon": "system_icons/sys_sn_accesspoint.png",
      "codes": [
       "RG-RAP2260(G)",
@@ -195,7 +195,7 @@
     },
     {
      "id": "sys_sn_wallaccesspoint",
-     "label_ar": "نقطة وصول حائطية",
+     "label_ar": "Wall Access Point",
      "icon": "system_icons/sys_sn_wallaccesspoint.png",
      "codes": [
       "RG-RAP1201",
@@ -205,7 +205,7 @@
     },
     {
      "id": "sys_sn_outdoorcam4mp",
-     "label_ar": "كاميرا خارجية 4 ميجابكسل",
+     "label_ar": "Outdoor camera 4MP",
      "icon": "system_icons/sys_sn_outdoorcam4mp.png",
      "codes": [
       "DS-2CD1063G2-LIU",
@@ -214,7 +214,7 @@
     },
     {
      "id": "sys_sn_outdoorcam8mp",
-     "label_ar": "كاميرا خارجية 8 ميجابكسل",
+     "label_ar": "Outdoor Camera 8MP",
      "icon": "system_icons/sys_sn_outdoorcam8mp.png",
      "codes": [
       "86809"
@@ -222,7 +222,7 @@
     },
     {
      "id": "sys_sn_indoorcam4mp",
-     "label_ar": "كاميرا داخلية 4 ميجابكسل",
+     "label_ar": "Indoor Camera 4MP",
      "icon": "system_icons/sys_sn_indoorcam4mp.png",
      "codes": [
       "DS-2CD2387G2H-LIU",
@@ -232,7 +232,7 @@
     },
     {
      "id": "sys_sn_outdoorintercom",
-     "label_ar": "انتركم خارجي",
+     "label_ar": "Outdoor intercom",
      "icon": "system_icons/sys_sn_outdoorintercom.png",
      "codes": [
       "E16C",
@@ -242,7 +242,7 @@
     },
     {
      "id": "sys_sn_screenintercom",
-     "label_ar": "شاشة انتركم داخلية",
+     "label_ar": "Indoor Intercom Screen",
      "icon": "system_icons/sys_sn_screenintercom.png",
      "codes": [
       "86831",
@@ -254,7 +254,7 @@
     },
     {
      "id": "sys_sn_strikerlock",
-     "label_ar": "قفل كهربائي (Striker)",
+     "label_ar": "Striker Lock",
      "icon": "system_icons/sys_sn_strikerlock.png",
      "codes": [
       "86827"
@@ -262,7 +262,7 @@
     },
     {
      "id": "sys_sn_amplifier",
-     "label_ar": "مكبر صوت (أمبليفاير)",
+     "label_ar": "Amplifier",
      "icon": "system_icons/sys_sn_amplifier.png",
      "codes": [
       "AMP-E1",
@@ -276,7 +276,7 @@
     },
     {
      "id": "sys_sn_speaker",
-     "label_ar": "سماعة",
+     "label_ar": "Speaker",
      "icon": "system_icons/sys_sn_speaker.png",
      "codes": [
       "OX-PS20W-W",

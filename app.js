@@ -17,6 +17,7 @@
   let selectedMarkerId = null;
   let zoom = 1, panX = 0, panY = 0;
   let pageNaturalW = 0, pageNaturalH = 0;
+  let markerScale = 1; // scales marker icons to the current floor's own PDF coordinate scale (plans vary a lot in native point size)
   let downloadsCap = null;
   let srcCounter = 0, floorCounter = 0, placementCounter = 0;
   let imageMap = {};           // filename -> data: URI (loaded from bundles/*.json)
@@ -168,8 +169,9 @@
           <i class="fa-solid fa-chevron-left chev"></i>`;
         const panel = el('div', 'sysproducts hidden');
         row.addEventListener('click', () => {
-          if (openSystemIds.has(s.id)) openSystemIds.delete(s.id);
-          else openSystemIds.add(s.id);
+          const wasOpen = openSystemIds.has(s.id);
+          openSystemIds.clear(); // accordion: only one system expanded at a time
+          if (!wasOpen) openSystemIds.add(s.id);
           renderSystemsList();
         });
         frag.appendChild(row);
@@ -261,7 +263,12 @@
           } else {
             matches.forEach(c => {
               const item = el('div', 'cz-result-item');
-              item.innerHTML = `<span>${escapeHtml(c.name)}</span><span class="code">${escapeHtml(c.code)}</span>`;
+              item.innerHTML = `${imgTag(c.image)}
+                <div class="cz-result-meta">
+                  <div class="cz-result-name">${escapeHtml(c.name)}</div>
+                  <div class="cz-result-code">${escapeHtml(c.code)}</div>
+                </div>
+                <div class="cz-result-price">${money(c.price)}</div>`;
               item.addEventListener('click', () => {
                 s.codes.push(c.code);
                 input.value = '';
@@ -389,6 +396,11 @@
     const page = await doc.getPage(floor.pageNum);
     const vp1 = page.getViewport({ scale: 1 });
     pageNaturalW = vp1.width; pageNaturalH = vp1.height;
+    // marker icons are drawn at a fixed internal size (~13 units); plans can be exported at very
+    // different native point scales, so size markers relative to this floor's own page diagonal
+    // instead of using that fixed size directly — otherwise they look huge on a "small" PDF and
+    // tiny on a "large" one (or vice versa).
+    markerScale = Math.max(0.35, Math.min(3.5, Math.hypot(pageNaturalW, pageNaturalH) / 2000));
 
     const renderScale = 2; // crisp raster
     const vp = page.getViewport({ scale: renderScale });
@@ -434,21 +446,58 @@
       const type = classify(cat ? cat.name : '');
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'marker');
-      g.setAttribute('transform', `translate(${p.x * pageNaturalW},${p.y * pageNaturalH})`);
+      g.setAttribute('transform', `translate(${p.x * pageNaturalW},${p.y * pageNaturalH}) scale(${markerScale})`);
       let inner = markerGroup(type.key, type.color);
       if (p.qty > 1) {
         inner += `<circle class="qtybadge" cx="10" cy="-10" r="8" stroke="${type.color}" stroke-width="1.5"/><text class="qtytext" x="10" y="-10">${p.qty}</text>`;
       }
       g.innerHTML = inner;
+      let hoverTimer = null;
+      g.addEventListener('mouseenter', (e) => {
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => showMarkerTooltip(p, e), 800);
+      });
+      g.addEventListener('mousemove', (e) => {
+        if (!$('#markerTooltip').classList.contains('hidden')) positionTooltip(e);
+      });
+      g.addEventListener('mouseleave', () => {
+        clearTimeout(hoverTimer);
+        hideMarkerTooltip();
+      });
       g.addEventListener('mousedown', (e) => {
         e.stopPropagation();
         e.preventDefault();
+        clearTimeout(hoverTimer);
+        hideMarkerTooltip();
         markerDrag = { floor, placement: p, startX: e.clientX, startY: e.clientY, startPx: p.x, startPy: p.y, moved: false, g };
         g.classList.add('dragging');
       });
       svg.appendChild(g);
     });
   }
+
+  // ---------- marker hover tooltip (shows device specs without clicking) ----------
+  function showMarkerTooltip(p, evt) {
+    const c = catalogByCode[p.code] || { name: p.code, code: p.code, price: 0 };
+    const tip = $('#markerTooltip');
+    tip.innerHTML = `<div class="mt-name">${escapeHtml(c.name)}</div>
+      <div class="mt-code">${escapeHtml(c.code)}</div>
+      <div class="mt-price">${money(c.price)}${p.qty > 1 ? ' × ' + p.qty : ''}</div>`;
+    tip.classList.remove('hidden');
+    positionTooltip(evt);
+  }
+  function positionTooltip(evt) {
+    const tip = $('#markerTooltip');
+    const pad = 16;
+    let x = evt.clientX + pad, y = evt.clientY + pad;
+    const maxX = window.innerWidth - tip.offsetWidth - 8;
+    const maxY = window.innerHeight - tip.offsetHeight - 8;
+    if (x > maxX) x = evt.clientX - tip.offsetWidth - pad;
+    if (y > maxY) y = evt.clientY - tip.offsetHeight - pad;
+    tip.style.left = Math.max(4, x) + 'px';
+    tip.style.top = Math.max(4, y) + 'px';
+  }
+  function hideMarkerTooltip() { $('#markerTooltip').classList.add('hidden'); }
 
   function renderFloorStats() {
     const floor = currentFloor();
@@ -460,6 +509,7 @@
 
   // ---------- popup ----------
   function openPopup(floor, placement) {
+    hideMarkerTooltip();
     selectedMarkerId = placement.id;
     const c = catalogByCode[placement.code] || { name: placement.code, code: placement.code, price: 0 };
     $('#dpImgWrap').innerHTML = imgTag(c.image);
@@ -842,7 +892,7 @@
         const ny = Math.min(Math.max(markerDrag.startPy + dy / pageNaturalH, 0), 1);
         markerDrag.placement.x = nx;
         markerDrag.placement.y = ny;
-        markerDrag.g.setAttribute('transform', `translate(${nx * pageNaturalW},${ny * pageNaturalH})`);
+        markerDrag.g.setAttribute('transform', `translate(${nx * pageNaturalW},${ny * pageNaturalH}) scale(${markerScale})`);
       }
     });
     window.addEventListener('mouseup', (e) => {
