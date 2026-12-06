@@ -1,0 +1,292 @@
+{
+ "groups": [
+  {
+   "id": "control_lighting",
+   "label_ar": "التحكم والإضاءة",
+   "systems": [
+    {
+     "id": "sys_cl_4gang_a",
+     "label_ar": "مفتاح 4 مجموعات",
+     "icon": "system_icons/sys_cl_4gang_a.png",
+     "codes": [
+      "SO-S1-4GF-WH",
+      "SO-S2-4GF-WH",
+      "SO-S2-4GF-BK",
+      "SO-S2-4GF-GR",
+      "SO-S3-4GFP-GR",
+      "SO-S3-4GFP-BK"
+     ]
+    },
+    {
+     "id": "sys_cl_g32",
+     "label_ar": "بوابة G32",
+     "icon": "system_icons/sys_cl_g32.png",
+     "codes": [
+      "AK-G32",
+      "57P9"
+     ]
+    },
+    {
+     "id": "sys_cl_4gang_b",
+     "label_ar": "مفتاح لمس 4 مجموعات",
+     "icon": "system_icons/sys_cl_4gang_b.png",
+     "codes": [
+      "TYSH-Z2423-39093-11-1",
+      "TYSH-Z2413-39099-11-1",
+      "39076-11-1",
+      "39075-11-1",
+      "39074-11-1",
+      "39006-P9-1"
+     ]
+    },
+    {
+     "id": "sys_cl_waterheater",
+     "label_ar": "تحكم سخان الماء",
+     "icon": "system_icons/sys_cl_waterheater.png",
+     "codes": [
+      "TYSH-B23-39092-11-1",
+      "TYSH-B23- 39098-11-1",
+      "SO-S4-20AOLH-WH"
+     ]
+    },
+    {
+     "id": "sys_cl_hypanel8",
+     "label_ar": "شاشة تحكم 8 بوصة",
+     "icon": "system_icons/sys_cl_hypanel8.png",
+     "codes": [
+      "CHTI-7.0/120.1.23-GR",
+      "CHTI-7.0/120.1.22-SL",
+      "CHTI-4.0/80.1.21-8mm-BK",
+      "CHTI-4.0/80.1.23-8mm-GR",
+      "CHTI-4.0/80.1.22-8mm-SL"
+     ]
+    },
+    {
+     "id": "sys_cl_hypanel10",
+     "label_ar": "شاشة تحكم 10 بوصة",
+     "icon": "system_icons/sys_cl_hypanel10.png",
+     "codes": [
+      "CHTI-10.1/240.1.21-BK",
+      "CHTI-10.1/240.1.23-GR",
+      "CHTI-10.1/240.1.22-SL",
+      "ZVIZ100A"
+     ]
+    },
+    {
+     "id": "sys_cl_hypanel12",
+     "label_ar": "شاشة تحكم 12 بوصة",
+     "icon": "system_icons/sys_cl_hypanel12.png",
+     "codes": [
+      "CHTI-13.1/240.1.21-BK",
+      "CHTI-13.1/240.1.23-GR",
+      "CHTI-13.1/240.1.22-SL",
+      "CHTI-15.6/240.1.21-BK",
+      "CHTI-15.6/240.1.23-GR",
+      "CHTI-15.6/240.1.22-SL"
+     ]
+    },
+    {
+     "id": "sys_cl_curtain",
+     "label_ar": "موتور ستارة",
+     "icon": "system_icons/sys_cl_curtain.png",
+     "codes": [
+      "MP82-T/G4-39153-11-1",
+      "KNX CURTAIN KIT",
+      "BCM400D-KNX",
+      "BCM100DE-4X-3.8kg"
+     ]
+    },
+    {
+     "id": "sys_cl_curtaintrack",
+     "label_ar": "سكة ستارة",
+     "icon": "system_icons/sys_cl_curtaintrack.png",
+     "codes": [
+      "CT2545-39169-11-1"
+     ]
+    },
+    {
+     "id": "sys_cl_screenthermo",
+     "label_ar": "ثرموستات بشاشة",
+     "icon": "system_icons/sys_cl_screenthermo.png",
+     "codes": [
+      "INT-RPT3-0101B1",
+      "INT-RPT3-0201B1",
+      "INT-RPT3-0401B0",
+      "ITR415-0011"
+     ]
+    },
+    {
+     "id": "sys_cl_thermo",
+     "label_ar": "ثرموستات",
+     "icon": "system_icons/sys_cl_thermo.png",
+     "codes": [
+      "86854",
+      "86855",
+      "BAC-006MZB-39103-11-1"
+     ]
+    },
+    {
+     "id": "sys_cl_ir22",
+     "label_ar": "بوابة أشعة تحت حمراء (IR)",
+     "icon": "system_icons/sys_cl_ir22.png",
+     "codes": [
+      "BTIRF-02/00.2",
+      "BTIRC-01/00.2"
+     ]
+    },
+    {
+     "id": "sys_cl_g31",
+     "label_ar": "بوابة G31",
+     "icon": "system_icons/sys_cl_g31.png",
+     "codes": []
+    },
+    {
+     "id": "sys_cl_motionsensor",
+     "label_ar": "حساس حركة",
+     "icon": "system_icons/sys_cl_motionsensor.png",
+     "codes": [
+      "MIR-IR100-TY-39009-11-1",
+      "DS-PDP15P-EG2-WE",
+      "CSBP-04/00.1.00-WH"
+     ]
+    },
+    {
+     "id": "sys_cl_gassensor",
+     "label_ar": "حساس غاز",
+     "icon": "system_icons/sys_cl_gassensor.png",
+     "codes": [
+      "MIR-GA100-TY-39010-11-1"
+     ]
+    },
+    {
+     "id": "sys_cl_smokesensor",
+     "label_ar": "حساس دخان",
+     "icon": "system_icons/sys_cl_smokesensor.png",
+     "codes": [
+      "MIR-SM100-TY-39004-11-1",
+      "DS-PDSMK-S-WE"
+     ]
+    },
+    {
+     "id": "sys_cl_sl50lock",
+     "label_ar": "قفل SL50",
+     "icon": "system_icons/sys_cl_sl50lock.png",
+     "codes": [
+      "SL50-00968P11"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "security_network",
+   "label_ar": "الأمن والشبكات",
+   "systems": [
+    {
+     "id": "sys_sn_accesspoint",
+     "label_ar": "نقطة وصول واي فاي",
+     "icon": "system_icons/sys_sn_accesspoint.png",
+     "codes": [
+      "RG-RAP2260(G)",
+      "EAP772-BE9300",
+      "EAP723-BE3600",
+      "RG-RAP6262(G)",
+      "RG-RAP6260(G)"
+     ]
+    },
+    {
+     "id": "sys_sn_wallaccesspoint",
+     "label_ar": "نقطة وصول حائطية",
+     "icon": "system_icons/sys_sn_wallaccesspoint.png",
+     "codes": [
+      "RG-RAP1201",
+      "EAP650",
+      "EAP725-Wall"
+     ]
+    },
+    {
+     "id": "sys_sn_outdoorcam4mp",
+     "label_ar": "كاميرا خارجية 4 ميجابكسل",
+     "icon": "system_icons/sys_sn_outdoorcam4mp.png",
+     "codes": [
+      "DS-2CD1063G2-LIU",
+      "DS-2CD1067G2H-LIU"
+     ]
+    },
+    {
+     "id": "sys_sn_outdoorcam8mp",
+     "label_ar": "كاميرا خارجية 8 ميجابكسل",
+     "icon": "system_icons/sys_sn_outdoorcam8mp.png",
+     "codes": [
+      "86809"
+     ]
+    },
+    {
+     "id": "sys_sn_indoorcam4mp",
+     "label_ar": "كاميرا داخلية 4 ميجابكسل",
+     "icon": "system_icons/sys_sn_indoorcam4mp.png",
+     "codes": [
+      "DS-2CD2387G2H-LIU",
+      "TAPOC216",
+      "Tapo C246D"
+     ]
+    },
+    {
+     "id": "sys_sn_outdoorintercom",
+     "label_ar": "انتركم خارجي",
+     "icon": "system_icons/sys_sn_outdoorintercom.png",
+     "codes": [
+      "E16C",
+      "E12W",
+      "E12S"
+     ]
+    },
+    {
+     "id": "sys_sn_screenintercom",
+     "label_ar": "شاشة انتركم داخلية",
+     "icon": "system_icons/sys_sn_screenintercom.png",
+     "codes": [
+      "86831",
+      "C313WV3.0",
+      "C316S",
+      "S565",
+      "X933SWHITE"
+     ]
+    },
+    {
+     "id": "sys_sn_strikerlock",
+     "label_ar": "قفل كهربائي (Striker)",
+     "icon": "system_icons/sys_sn_strikerlock.png",
+     "codes": [
+      "86827"
+     ]
+    },
+    {
+     "id": "sys_sn_amplifier",
+     "label_ar": "مكبر صوت (أمبليفاير)",
+     "icon": "system_icons/sys_sn_amplifier.png",
+     "codes": [
+      "AMP-E1",
+      "BA-830ADT4",
+      "BA-425AD1TB",
+      "WF-AMP-460",
+      "DW0250",
+      "DA4125",
+      "DW01"
+     ]
+    },
+    {
+     "id": "sys_sn_speaker",
+     "label_ar": "سماعة",
+     "icon": "system_icons/sys_sn_speaker.png",
+     "codes": [
+      "OX-PS20W-W",
+      "OX-PS40W-B",
+      "OX-8H6W-SC",
+      "DSP602BT",
+      "DSP6011L"
+     ]
+    }
+   ]
+  }
+ ]
+}

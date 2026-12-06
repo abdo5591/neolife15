@@ -21,6 +21,10 @@
   let srcCounter = 0, floorCounter = 0, placementCounter = 0;
   let imageMap = {};           // filename -> data: URI (loaded from bundles/*.json)
   const IMAGE_BUNDLE_COUNT = 8;
+  let systemsData = { groups: [] }; // loaded from systems.json — the "Systems" categories
+  let catalogMode = 'systems';       // 'systems' | 'full'
+  let openSystemIds = new Set();     // which system rows are expanded in the sidebar
+  let customizeDraft = null;         // working copy of systemsData while the Customize modal is open
 
   const $ = (sel) => document.querySelector(sel);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -45,6 +49,15 @@
     }));
   }
 
+  async function loadSystems() {
+    try {
+      const res = await fetch('systems.json');
+      systemsData = await res.json();
+    } catch (e) {
+      systemsData = { groups: [] };
+    }
+  }
+
   async function init() {
     try {
       const res = await fetch('catalog.json');
@@ -55,7 +68,8 @@
     }
     catalogByCode = {};
     catalog.forEach(c => catalogByCode[c.code] = c);
-    renderCatalogList('');
+    await loadSystems();
+    renderSidebar();
     bindUI();
     if (window.claude && window.claude.use) {
       try { downloadsCap = await window.claude.use('downloads'); } catch (e) { downloadsCap = null; }
@@ -63,7 +77,7 @@
     // product photos load in the background as a handful of bundled data files;
     // re-render once they're in so thumbnails pop in rather than blocking startup
     loadImageBundles().then(() => {
-      renderCatalogList($('#searchBox') ? $('#searchBox').value : '');
+      renderSidebar();
       if (currentFloorId) renderMarkers();
     });
   }
@@ -73,6 +87,20 @@
     const uri = imgFile && imageMap[imgFile];
     if (uri) return `<img src="${uri}" class="${cls||''}" loading="lazy" onerror="this.outerHTML='<div class=&quot;noimg ${cls||''}&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">`;
     return `<div class="noimg ${cls||''}"><i class="fa-solid fa-image"></i></div>`;
+  }
+
+  function buildCatItem(c, onPick) {
+    const row = el('div', 'catItem');
+    row.dataset.code = c.code;
+    if (!onPick && armedCode === c.code) row.classList.add('selected');
+    row.innerHTML = `${imgTag(c.image)}
+      <div class="meta"><div class="pname">${escapeHtml(c.name)}</div><div class="pcode">${escapeHtml(c.code)}</div></div>
+      <div class="pprice">${money(c.price)}</div>`;
+    row.addEventListener('click', () => {
+      if (onPick) onPick(c);
+      else armDevice(c.code);
+    });
+    return row;
   }
 
   function renderCatalogList(filterText, targetListEl, onPick) {
@@ -93,26 +121,179 @@
       return;
     }
     const frag = document.createDocumentFragment();
-    items.forEach(c => {
-      const row = el('div', 'catItem');
-      row.dataset.code = c.code;
-      if (!onPick && armedCode === c.code) row.classList.add('selected');
-      row.innerHTML = `${imgTag(c.image)}
-        <div class="meta"><div class="pname">${escapeHtml(c.name)}</div><div class="pcode">${escapeHtml(c.code)}</div></div>
-        <div class="pprice">${money(c.price)}</div>`;
-      row.addEventListener('click', () => {
-        if (onPick) onPick(c);
-        else armDevice(c.code);
+    items.forEach(c => frag.appendChild(buildCatItem(c, onPick)));
+    list.appendChild(frag);
+  }
+
+  // ---------- Systems (categories) view ----------
+  function renderSidebar() {
+    const bar = $('#btnToggleCatalogMode');
+    if (catalogMode === 'full') {
+      $('#searchWrap').classList.remove('hidden');
+      bar.textContent = '← عرض الأنظمة بدل الكتالوج الكامل';
+      renderCatalogList($('#searchBox').value);
+    } else {
+      $('#searchWrap').classList.add('hidden');
+      bar.textContent = 'عرض كامل الكتالوج →';
+      renderSystemsList();
+    }
+  }
+
+  function renderSystemsList() {
+    const list = $('#catList');
+    list.innerHTML = '';
+    const groups = (systemsData && systemsData.groups) || [];
+    if (!groups.length) {
+      list.innerHTML = '<div id="catEmpty">تعذر تحميل الأنظمة — استخدم كامل الكتالوج</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    groups.forEach(g => {
+      frag.appendChild(el('div', 'sysgroup-head', escapeHtml(g.label_ar || g.id)));
+      (g.systems || []).forEach(s => {
+        const isOpen = openSystemIds.has(s.id);
+        const row = el('div', 'sysrow' + (isOpen ? ' open' : ''));
+        row.innerHTML = `<img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">
+          <div class="sysname">${escapeHtml(s.label_ar || s.id)}</div>
+          <div class="syscount">${(s.codes || []).length}</div>
+          <i class="fa-solid fa-chevron-left chev"></i>`;
+        const panel = el('div', 'sysproducts hidden');
+        row.addEventListener('click', () => {
+          if (openSystemIds.has(s.id)) openSystemIds.delete(s.id);
+          else openSystemIds.add(s.id);
+          renderSystemsList();
+        });
+        frag.appendChild(row);
+        if (isOpen) {
+          panel.classList.remove('hidden');
+          renderCodeItems(s.codes || [], panel);
+        }
+        frag.appendChild(panel);
       });
-      frag.appendChild(row);
     });
     list.appendChild(frag);
+  }
+
+  // renders a fixed list of product codes (used by the systems view) using
+  // the same item markup/behavior as the full catalog list
+  function renderCodeItems(codes, container) {
+    container.innerHTML = '';
+    const items = (codes || []).map(code => catalogByCode[code]).filter(Boolean);
+    if (!items.length) {
+      container.innerHTML = '<div class="sysempty">لم يتم تحديد منتجات لهذا البند بعد — استخدمها من صفحة "تخصيص"</div>';
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    items.forEach(c => frag.appendChild(buildCatItem(c)));
+    container.appendChild(frag);
+  }
+
+  // ---------- Customize (systems) modal ----------
+  function openCustomize() {
+    customizeDraft = JSON.parse(JSON.stringify(systemsData || { groups: [] }));
+    renderCustomizeBody();
+    $('#customizeOverlay').classList.remove('hidden');
+  }
+  function closeCustomize() {
+    customizeDraft = null;
+    $('#customizeOverlay').classList.add('hidden');
+  }
+
+  function renderCustomizeBody() {
+    const body = $('#customizeBody');
+    body.innerHTML = '';
+    const groups = (customizeDraft && customizeDraft.groups) || [];
+    groups.forEach(g => {
+      const gWrap = el('div', 'cz-group');
+      gWrap.appendChild(el('div', 'cz-group-title', escapeHtml(g.label_ar || g.id)));
+      (g.systems || []).forEach(s => {
+        const card = el('div', 'cz-card');
+        card.innerHTML = `
+          <div class="cz-card-head">
+            <img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">
+            <div class="name">${escapeHtml(s.label_ar || s.id)}</div>
+          </div>
+          <div class="cz-chips"></div>
+          <div class="cz-addwrap">
+            <input placeholder="ابحث لإضافة منتج (اسم أو كود)…">
+            <div class="cz-results hidden"></div>
+          </div>`;
+        const chipsWrap = card.querySelector('.cz-chips');
+        const renderChips = () => {
+          chipsWrap.innerHTML = '';
+          if (!s.codes.length) {
+            chipsWrap.appendChild(el('div', 'sysempty', 'لا توجد منتجات محددة بعد'));
+            return;
+          }
+          s.codes.forEach(code => {
+            const c = catalogByCode[code];
+            const chip = el('span', 'cz-chip');
+            chip.innerHTML = `${escapeHtml(c ? c.name : code)} <button><i class="fa-solid fa-xmark"></i></button>`;
+            chip.querySelector('button').addEventListener('click', () => {
+              s.codes = s.codes.filter(x => x !== code);
+              renderChips();
+            });
+            chipsWrap.appendChild(chip);
+          });
+        };
+        renderChips();
+        const input = card.querySelector('.cz-addwrap input');
+        const results = card.querySelector('.cz-results');
+        input.addEventListener('input', () => {
+          const q = input.value.trim().toLowerCase();
+          if (!q) { results.classList.add('hidden'); results.innerHTML = ''; return; }
+          const matches = catalog.filter(c =>
+            !s.codes.includes(c.code) &&
+            ((c.name || '').toLowerCase().includes(q) || (c.code || '').toLowerCase().includes(q))
+          ).slice(0, 30);
+          results.innerHTML = '';
+          if (!matches.length) {
+            results.innerHTML = '<div class="cz-result-item">لا نتائج</div>';
+          } else {
+            matches.forEach(c => {
+              const item = el('div', 'cz-result-item');
+              item.innerHTML = `<span>${escapeHtml(c.name)}</span><span class="code">${escapeHtml(c.code)}</span>`;
+              item.addEventListener('click', () => {
+                s.codes.push(c.code);
+                input.value = '';
+                results.classList.add('hidden'); results.innerHTML = '';
+                renderChips();
+              });
+              results.appendChild(item);
+            });
+          }
+          results.classList.remove('hidden');
+        });
+        input.addEventListener('blur', () => setTimeout(() => results.classList.add('hidden'), 150));
+        gWrap.appendChild(card);
+      });
+      body.appendChild(gWrap);
+    });
+  }
+
+  async function saveCustomize() {
+    try {
+      const res = await fetch('save_systems.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(customizeDraft),
+      });
+      if (!res.ok) throw new Error('bad status');
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'unknown error');
+      systemsData = customizeDraft;
+      closeCustomize();
+      renderSidebar();
+      toast('تم حفظ التحديث');
+    } catch (e) {
+      toast('تعذر حفظ التحديث — تأكد من رفع save_systems.php على السيرفر');
+    }
   }
 
   function armDevice(code) {
     armedCode = code;
     replaceTargetPlacement = null;
-    renderCatalogList($('#searchBox').value);
+    renderSidebar();
     const c = catalogByCode[code];
     $('#armedLabel').textContent = `Click on the plan to place: ${c ? c.name : code}`;
     $('#armedBanner').classList.remove('hidden');
@@ -122,7 +303,7 @@
     armedCode = null;
     $('#armedBanner').classList.add('hidden');
     $('#viewport').classList.remove('armed');
-    renderCatalogList($('#searchBox').value);
+    renderSidebar();
   }
 
   // ---------- floors ----------
@@ -467,6 +648,17 @@
   function bindUI() {
     $('#searchBox').addEventListener('input', (e) => renderCatalogList(e.target.value));
     $('#btnDisarm').addEventListener('click', disarm);
+
+    $('#btnToggleCatalogMode').addEventListener('click', () => {
+      catalogMode = catalogMode === 'full' ? 'systems' : 'full';
+      renderSidebar();
+    });
+
+    $('#btnCustomize').addEventListener('click', openCustomize);
+    $('#closeCustomize').addEventListener('click', closeCustomize);
+    $('#btnCloseCustomize2').addEventListener('click', closeCustomize);
+    $('#customizeOverlay').addEventListener('click', (e) => { if (e.target.id === 'customizeOverlay') closeCustomize(); });
+    $('#btnSaveCustomize').addEventListener('click', saveCustomize);
 
     if (!pdfAvailable) {
       toast('The PDF engine failed to load from the network — plan upload is unavailable this session');

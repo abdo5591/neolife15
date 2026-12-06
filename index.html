@@ -142,6 +142,40 @@
 
   #csvOut{width:100%;height:200px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;border:1px solid var(--border);border-radius:8px;padding:10px;resize:vertical}
   .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+
+  /* ---- Systems (categories) view ---- */
+  #catalogModeBar{padding:0 14px 10px}
+  #btnToggleCatalogMode{width:100%;background:#eff6ff;color:var(--accent);border:1px dashed #bfdbfe;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:600}
+  #btnToggleCatalogMode:hover{background:#dbeafe}
+  .sysgroup-head{padding:12px 6px 6px;font-weight:700;font-size:12.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.03em;border-top:1px solid var(--border);margin-top:4px}
+  .sysgroup-head:first-child{border-top:none;margin-top:0}
+  .sysrow{display:flex;align-items:center;gap:10px;padding:8px;border-radius:9px;cursor:pointer}
+  .sysrow:hover{background:var(--panel-2)}
+  .sysrow img,.sysrow .noimg{width:36px;height:36px;border-radius:7px;object-fit:contain;background:#f1f5f9;flex:0 0 auto}
+  .sysrow .sysname{flex:1;font-size:12.5px;font-weight:600}
+  .sysrow .syscount{font-size:11px;color:var(--ink-2);background:#f1f5f9;border-radius:999px;padding:2px 8px}
+  .sysrow .chev{color:var(--ink-2);transition:transform .15s}
+  .sysrow.open .chev{transform:rotate(90deg)}
+  .sysproducts{padding:2px 0 8px 10px;border-right:2px solid var(--border);margin:0 8px 4px 0}
+  .sysempty{font-size:11.5px;color:var(--ink-2);padding:6px 10px}
+
+  /* ---- Customize modal ---- */
+  .cz-group{margin-bottom:18px}
+  .cz-group-title{font-weight:700;font-size:14px;margin-bottom:8px;color:var(--ink)}
+  .cz-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .cz-card-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .cz-card-head img,.cz-card-head .noimg{width:32px;height:32px;border-radius:6px;object-fit:contain;background:#f1f5f9}
+  .cz-card-head .name{font-weight:600;font-size:13px}
+  .cz-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+  .cz-chip{display:flex;align-items:center;gap:6px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:4px 6px 4px 10px;font-size:11.5px}
+  .cz-chip button{background:transparent;border:none;color:var(--ink-2);width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+  .cz-chip button:hover{background:#dbeafe;color:var(--danger)}
+  .cz-addwrap{position:relative}
+  .cz-addwrap input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:12.5px}
+  .cz-results{position:absolute;z-index:5;left:0;right:0;top:100%;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:220px;overflow-y:auto;margin-top:4px}
+  .cz-result-item{display:flex;align-items:center;gap:8px;padding:7px 9px;font-size:12px}
+  .cz-result-item:hover{background:var(--panel-2);cursor:pointer}
+  .cz-result-item .code{color:var(--ink-2)}
 </style>
 </head>
 <body>
@@ -153,6 +187,7 @@
   <button class="topbtn" id="btnLoadProject"><i class="fa-solid fa-folder-open"></i> Load</button>
   <button class="topbtn" id="btnSaveProject"><i class="fa-solid fa-floppy-disk"></i> Save</button>
   <button class="topbtn" id="btnLegend"><i class="fa-solid fa-list-check"></i> Generate Legend</button>
+  <button class="topbtn" id="btnCustomize"><i class="fa-solid fa-sliders"></i> تخصيص</button>
   <button class="topbtn primary" id="btnExportCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
 </div>
 
@@ -187,7 +222,8 @@
 
   <div id="sidebar">
     <div class="sechead">Device Catalog</div>
-    <div id="searchWrap"><input id="searchBox" placeholder="Search by name, code, or category…"></div>
+    <div id="catalogModeBar"><button id="btnToggleCatalogMode"></button></div>
+    <div id="searchWrap" class="hidden"><input id="searchBox" placeholder="Search by name, code, or category…"></div>
     <div id="catList"></div>
     <div id="floorStats"></div>
   </div>
@@ -258,6 +294,20 @@
     <div class="legend-actions">
       <button class="btn ghost" id="btnCopyCsv"><i class="fa-regular fa-copy"></i> Copy to Clipboard</button>
       <button class="btn primary" id="btnDownloadCsv"><i class="fa-solid fa-download"></i> Download CSV</button>
+    </div>
+  </div>
+</div>
+
+<!-- Customize (systems) modal -->
+<div id="customizeOverlay" class="overlay hidden">
+  <div class="popup bigmodal" style="width:760px">
+    <button class="closeModal" id="closeCustomize"><i class="fa-solid fa-xmark"></i></button>
+    <h2>تخصيص الأنظمة</h2>
+    <div class="sub">حدد أي منتجات حقيقية من الكتالوج تتبع كل نظام. الحفظ يظهر لكل من يفتح هذا الرابط.</div>
+    <div id="customizeBody"></div>
+    <div class="legend-actions">
+      <button class="btn ghost" id="btnCloseCustomize2">إلغاء</button>
+      <button class="btn primary" id="btnSaveCustomize"><i class="fa-solid fa-floppy-disk"></i> حفظ التحديث</button>
     </div>
   </div>
 </div>
