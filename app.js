@@ -390,6 +390,27 @@
     $('#csvOverlay').classList.remove('hidden');
   }
 
+  // ---------- downloads ----------
+  // On the Claude Artifacts platform, downloadsCap handles saving. On a plain
+  // website (like the self-hosted copy) there is no downloadsCap, so fall back
+  // to a normal browser download via a temporary <a download> link.
+  function browserDownload(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = el('a'); a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+  async function downloadBlob(filename, blob) {
+    if (downloadsCap) {
+      try { await downloadsCap.save({ filename, data: blob }); return true; }
+      catch (e) { /* fall through to plain browser download */ }
+    }
+    try { browserDownload(filename, blob); return true; }
+    catch (e) { return false; }
+  }
+
   // ---------- save / load project ----------
   function u8ToB64(u8) {
     let s = ''; const chunk = 0x8000;
@@ -412,14 +433,8 @@
     };
     const json = JSON.stringify(payload);
     const filename = (payload.name || 'project').replace(/[^\w\- ]+/g, '').trim() + '.neoplan.json';
-    if (downloadsCap) {
-      try {
-        await downloadsCap.save({ filename, data: new Blob([json], { type: 'application/json' }) });
-        toast('Project saved');
-        return;
-      } catch (e) { /* fall through to clipboard notice */ }
-    }
-    toast('Download isn\'t available here — try again, or use Export CSV / Legend to keep your work');
+    const ok = await downloadBlob(filename, new Blob([json], { type: 'application/json' }));
+    toast(ok ? 'Project saved' : 'Download isn\'t available here — try again, or use Export CSV / Legend to keep your work');
   }
   async function loadProjectFile(file) {
     const text = await file.text();
@@ -475,11 +490,10 @@
       try { await navigator.clipboard.writeText(legendAsText(legendActiveTab)); toast('Legend copied'); } catch (e) { toast('Could not copy'); }
     });
     $('#btnDownloadLegend').addEventListener('click', async () => {
-      if (!downloadsCap) { toast('Download isn\'t available here'); return; }
       const html = legendAsHtml();
       const filename = ($('#projectName').value || 'project').replace(/[^\w\- ]+/g, '').trim() + '-legend.html';
-      try { await downloadsCap.save({ filename, data: new Blob([html], { type: 'text/html' }) }); toast('Legend downloaded'); }
-      catch (e) { toast('Download was not completed'); }
+      const ok = await downloadBlob(filename, new Blob([html], { type: 'text/html' }));
+      toast(ok ? 'Legend downloaded' : 'Download was not completed');
     });
 
     $('#btnExportCsv').addEventListener('click', openCsv);
@@ -489,10 +503,9 @@
       try { await navigator.clipboard.writeText($('#csvOut').value); toast('CSV copied — paste into Daftra'); } catch (e) { toast('Could not copy'); }
     });
     $('#btnDownloadCsv').addEventListener('click', async () => {
-      if (!downloadsCap) { toast('Download isn\'t available here — use Copy instead'); return; }
       const filename = ($('#projectName').value || 'project').replace(/[^\w\- ]+/g, '').trim() + '.csv';
-      try { await downloadsCap.save({ filename, data: new Blob([$('#csvOut').value], { type: 'text/csv' }) }); toast('CSV downloaded'); }
-      catch (e) { toast('Download was not completed'); }
+      const ok = await downloadBlob(filename, new Blob([$('#csvOut').value], { type: 'text/csv' }));
+      toast(ok ? 'CSV downloaded' : 'Download was not completed — use Copy instead');
     });
 
     // zoom controls
