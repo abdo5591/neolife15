@@ -6,22 +6,27 @@ on:
   workflow_dispatch: {}
 
 jobs:
-  ftp-deploy:
+  ssh-deploy:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: FTP upload to Hostinger
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+      - name: Set up SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_SERVER_DIR }}
-          protocol: ftps
-          security: loose
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/.github/**
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Trust Hostinger host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p 65002 72.60.105.78 >> ~/.ssh/known_hosts
+
+      - name: Deploy via rsync over SSH
+        run: |
+          rsync -avz \
+            -e "ssh -p 65002 -o StrictHostKeyChecking=yes" \
+            --exclude='.git/' \
+            --exclude='.git*' \
+            --exclude='.github/' \
+            ./ u361675484@72.60.105.78:/home/u361675484/domains/abdo1.com/public_html/neolife/
