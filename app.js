@@ -176,16 +176,22 @@
   }
 
   // ---------- marker-type icons (same marker symbols used for devices on the plan) ----------
-  // Both a top-level group ("التحكم والإضاءة"...) and, more importantly, each individual system/
-  // بند row ("ZIGBEE SWITCHES"...) can be assigned one of the same icon/color types symbols.js
-  // already draws on the floor plan. For a system, this isn't just a label badge: it becomes the
-  // actual symbol used on the plan (and in the legend/printed plan) for every product placed from
-  // that system — see rebuildCodeToMarkerTypeMap()/markerTypeForCode() below — so looking at the
-  // drawing and looking at the device catalog use the exact same visual language. DEVICE_TYPES and
-  // DEFAULT_TYPE come from symbols.js (loaded before this file).
+  // A top-level group ("التحكم والإضاءة"...) picks from the small generic DEVICE_TYPES set (just a
+  // rough label badge — uniqueness doesn't matter there, there are only 2-3 of them).
+  // Each individual system/بند row ("ZIGBEE SWITCHES"...) instead picks from SYSTEM_TYPES — a much
+  // larger, purpose-built set (symbols.js) with one bespoke shape+color per real system, so no two
+  // systems can look alike. Assigning one isn't just a label badge either: it becomes the actual
+  // symbol drawn on the plan (and in the legend/printed plan) for every product placed from that
+  // system — see rebuildCodeToMarkerTypeMap()/markerTypeForCode() below — so the drawing and the
+  // device catalog always speak the same visual language. DEVICE_TYPES, SYSTEM_TYPES and
+  // DEFAULT_TYPE all come from symbols.js (loaded before this file).
   const GROUP_ICON_OPTIONS = [...DEVICE_TYPES, DEFAULT_TYPE];
+  const SYSTEM_ICON_OPTIONS = [...SYSTEM_TYPES, DEFAULT_TYPE];
   function deviceTypeByKey(key) {
     return GROUP_ICON_OPTIONS.find(t => t.key === key) || DEFAULT_TYPE;
+  }
+  function systemTypeByKey(key) {
+    return SYSTEM_ICON_OPTIONS.find(t => t.key === key) || DEFAULT_TYPE;
   }
   function groupIconKey(g) {
     // Not yet assigned by someone? Guess a sensible default from the group's own name rather
@@ -194,13 +200,25 @@
     if (g && g.icon) return g.icon;
     return classify((g && g.label_ar) || '').key;
   }
+  // A system's icon: an explicit pick always wins. Otherwise, match its own label against
+  // SYSTEM_TYPES' built-in label_ar (exact, case/whitespace-insensitive) — this instantly gives
+  // every one of today's known systems its correct bespoke icon with zero clicks needed. A system
+  // with a name we don't recognize (a brand-new one) falls back to the neutral "other" dot until
+  // someone assigns it a real icon via the picker.
   function systemIconKey(s) {
     if (s && s.markerType) return s.markerType;
-    return classify((s && s.label_ar) || '').key;
+    const norm = ((s && s.label_ar) || '').trim().toLowerCase();
+    const known = SYSTEM_TYPES.find(t => t.label_ar.trim().toLowerCase() === norm);
+    return known ? known.key : 'other';
   }
   function groupIconSvg(iconKey, size) {
     const sz = size || 24;
     const t = deviceTypeByKey(iconKey);
+    return `<svg width="${sz}" height="${sz}" viewBox="-14 -14 28 28">${markerGroup(t.key, t.color)}</svg>`;
+  }
+  function systemIconSvg(iconKey, size) {
+    const sz = size || 24;
+    const t = systemTypeByKey(iconKey);
     return `<svg width="${sz}" height="${sz}" viewBox="-14 -14 28 28">${markerGroup(t.key, t.color)}</svg>`;
   }
   function closeGroupIconPicker() {
@@ -212,24 +230,45 @@
   function onDocClickCloseGroupIconPicker(e) {
     if (openGroupIconPicker && !openGroupIconPicker.contains(e.target)) closeGroupIconPicker();
   }
+  // Which systems (other than `excludeSystemId`) currently resolve to each icon key, so the picker
+  // can warn "this symbol is already used by X" — the neutral "other"/unassigned icon is exempt,
+  // since several not-yet-assigned systems sharing it is expected and fine.
+  function systemsUsingIconKeys(excludeSystemId) {
+    const map = {};
+    const groups = (customizeDraft && customizeDraft.groups) || [];
+    groups.forEach(g => {
+      (g.systems || []).forEach(s => {
+        if (s.id === excludeSystemId) return;
+        const key = systemIconKey(s);
+        if (key === 'other') return;
+        (map[key] = map[key] || []).push(s.label_ar || s.id);
+      });
+    });
+    return map;
+  }
   // Generic popover: `currentKey` highlights the active option, `onSelect(key)` is called with the
   // chosen type's key, `containerEl` is the positioned (position:relative) element the popover is
-  // anchored inside of. Used both for a top-level group's badge and a system's marker-type badge.
-  function toggleIconTypePicker(anchorBtn, currentKey, onSelect, containerEl) {
+  // anchored inside of, `options`/`renderSvg` pick the icon set and renderer (the small generic set
+  // for a top-level group, or the big bespoke per-system set), and `usedBy` (optional) maps a key to
+  // the names of systems already using it, to flag a collision before one is made.
+  function toggleIconTypePicker(anchorBtn, currentKey, onSelect, containerEl, options, renderSvg, usedBy) {
     const wasOpenForThis = openGroupIconPicker && openGroupIconPicker._anchor === anchorBtn;
     closeGroupIconPicker();
     if (wasOpenForThis) return;
     const pop = el('div', 'icon-picker');
     pop._anchor = anchorBtn;
-    GROUP_ICON_OPTIONS.forEach(t => {
+    (options || GROUP_ICON_OPTIONS).forEach(t => {
+      const usedByNames = usedBy && usedBy[t.key];
       const opt = document.createElement('button');
       opt.type = 'button';
-      opt.className = 'icon-picker-opt' + (currentKey === t.key ? ' active' : '');
-      opt.innerHTML = `${groupIconSvg(t.key, 24)}<span>${escapeHtml(t.label)}</span>`;
+      opt.className = 'icon-picker-opt' + (currentKey === t.key ? ' active' : '') + (usedByNames ? ' used' : '');
+      if (usedByNames) opt.title = 'مستخدم في: ' + usedByNames.join('، ');
+      opt.innerHTML = `${(renderSvg || groupIconSvg)(t.key, 24)}<span>${escapeHtml(t.label)}</span>${usedByNames ? '<i class="fa-solid fa-triangle-exclamation used-flag"></i>' : ''}`;
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
         closeGroupIconPicker();
         onSelect(t.key);
+        if (usedByNames) toast(`تنبيه: هذا الرمز مستخدم بالفعل في: ${usedByNames.join('، ')}`);
       });
       pop.appendChild(opt);
     });
@@ -239,25 +278,25 @@
   }
 
   // ---------- which marker symbol to actually draw for a placed product ----------
-  // If the product's code has been filed under a system/بند that was given an explicit marker
-  // type, that wins — the whole point being: every item from "ZIGBEE SWITCHES" always draws as a
-  // switch on the plan, regardless of that particular product's own name. Otherwise, fall back to
-  // the original per-name guess (classify()) exactly as before, so anything not yet organized into
-  // a system still gets a reasonable icon.
+  // Once a product's code has been filed under some system/بند, that system's icon (explicit or
+  // name-matched guess, via systemIconKey) decides the symbol — always, for every product in it —
+  // so nothing inside an organized system can ever show a different symbol than its own group.
+  // Only a code not yet filed under any system at all falls back to the old per-name guess
+  // (classify()), so a brand-new, not-yet-organized product still gets a reasonable icon.
   let codeToMarkerType = {};
   function rebuildCodeToMarkerTypeMap() {
     codeToMarkerType = {};
     const groups = (systemsData && systemsData.groups) || [];
     groups.forEach(g => {
       (g.systems || []).forEach(s => {
-        if (!s.markerType) return;
-        (s.codes || []).forEach(code => { codeToMarkerType[code] = s.markerType; });
+        const key = systemIconKey(s);
+        (s.codes || []).forEach(code => { codeToMarkerType[code] = key; });
       });
     });
   }
   function markerTypeForCode(code, fallbackName) {
     const key = code && codeToMarkerType[code];
-    return key ? deviceTypeByKey(key) : classify(fallbackName || '');
+    return key ? systemTypeByKey(key) : classify(fallbackName || '');
   }
 
   // ---------- catalog search matching (name, code, category, price, description) ----------
@@ -303,7 +342,7 @@
         const row = el('div', 'sysrow' + (isOpen ? ' open' : ''));
         row.innerHTML = `<img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">
           <div class="sysname">${escapeHtml(s.label_ar || s.id)}</div>
-          <span class="sys-marker-badge" title="نفس الرمز الذي يظهر في الرسمة لمنتجات هذا البند">${groupIconSvg(systemIconKey(s), 18)}</span>
+          <span class="sys-marker-badge" title="نفس الرمز الذي يظهر في الرسمة لمنتجات هذا البند">${systemIconSvg(systemIconKey(s), 18)}</span>
           <div class="syscount">${(s.codes || []).length}</div>
           <i class="fa-solid fa-chevron-left chev"></i>`;
         const panel = el('div', 'sysproducts hidden');
@@ -524,7 +563,7 @@
               <input type="file" accept="image/*" class="icon-file-input" hidden>
             </div>
             <div class="sys-marker-wrap">
-              <button class="sys-marker-btn" title="رمز هذا البند على المخطط — نفس الرمز يُرسم تلقائيًا لأي منتج منه">${groupIconSvg(systemIconKey(s), 24)}</button>
+              <button class="sys-marker-btn" title="رمز هذا البند على المخطط — نفس الرمز يُرسم تلقائيًا لأي منتج منه">${systemIconSvg(systemIconKey(s), 24)}</button>
             </div>
             <div class="name">${escapeHtml(s.label_ar || s.id)}</div>
             <button class="btn-sm ghost rename-sys" title="إعادة تسمية البند"><i class="fa-solid fa-pen"></i></button>
@@ -542,7 +581,7 @@
             s.markerType = key;
             renderCustomizeBody();
             scheduleCustomizeSave();
-          }, card.querySelector('.sys-marker-wrap'));
+          }, card.querySelector('.sys-marker-wrap'), SYSTEM_ICON_OPTIONS, systemIconSvg, systemsUsingIconKeys(s.id));
         });
         card.querySelector('.rename-sys').addEventListener('click', () => renameSystem(s));
         card.querySelector('.del-sys').addEventListener('click', () => deleteSystem(g, s));

@@ -246,6 +246,9 @@
   .icon-picker-opt{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid transparent;border-radius:8px;padding:7px 3px;background:none;cursor:pointer;font-size:10px;color:var(--ink-2);text-align:center;line-height:1.2}
   .icon-picker-opt:hover{background:var(--panel-2)}
   .icon-picker-opt.active{border-color:var(--accent);background:#eff6ff;color:var(--ink);font-weight:700}
+  .icon-picker-opt{position:relative}
+  .icon-picker-opt.used{border-color:#f59e0b}
+  .icon-picker-opt .used-flag{position:absolute;top:2px;left:2px;color:#d97706;font-size:11px;background:#fff;border-radius:50%;line-height:1;padding:1px}
   .cz-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;background:var(--panel-2)}
   .cz-card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;position:relative}
   .cz-icon-wrap{position:relative;flex:0 0 auto}
