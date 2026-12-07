@@ -1,3 +1,4 @@
+<?php require_once __DIR__ . '/auth.php'; auth_require_page(); ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -162,6 +163,18 @@
   .pdfpicker-page .pcheck{position:absolute;top:10px;left:10px;width:18px;height:18px;border-radius:5px;background:#fff;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10.5px;color:transparent}
   .pdfpicker-page.checked .pcheck{background:var(--accent);border-color:var(--accent);color:#fff}
   .pdfpicker-loading{color:var(--ink-2);font-size:13px;padding:20px;text-align:center}
+
+  /* ---- Previous Files (server projects) panel ---- */
+  #projectsBody{max-height:56vh;overflow:auto;margin:-4px -4px 0}
+  .projrow{display:flex;align-items:center;gap:12px;padding:12px 10px;border-bottom:1px solid var(--border)}
+  .projrow:last-child{border-bottom:none}
+  .projrow .pinfo{flex:1;min-width:0}
+  .projrow .pname{font-weight:600;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .projrow .pmeta{font-size:12px;color:var(--ink-2);margin-top:2px}
+  .projects-empty,.projects-loading,.projects-error{color:var(--ink-2);font-size:13px;padding:24px;text-align:center}
+  .projects-error{color:var(--danger)}
+  .projopen{border:none;border-radius:7px;padding:8px 14px;font-weight:600;font-size:12.5px;background:var(--accent);color:#fff;white-space:nowrap;flex:0 0 auto}
+  .projopen:hover{background:#1d4ed8}
   .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 
   /* ---- Systems (categories) view ---- */
@@ -263,11 +276,15 @@
   <div class="brand">NEO LIFE <span>Plan&nbsp;Placement</span></div>
   <input id="projectName" placeholder="Project name…" value="Untitled Project">
   <div class="spacer"></div>
+  <button class="topbtn" id="btnProjectsPanel"><i class="fa-solid fa-folder-tree"></i> الملفات السابقة</button>
   <button class="topbtn" id="btnLoadProject"><i class="fa-solid fa-folder-open"></i> Load</button>
   <button class="topbtn" id="btnSaveProject"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+  <button class="topbtn" id="btnDownloadLocal" title="تنزيل نسخة محلية (ملف .json)"><i class="fa-solid fa-download"></i></button>
   <button class="topbtn" id="btnLegend"><i class="fa-solid fa-list-check"></i> Generate Legend</button>
   <button class="topbtn" id="btnCustomize"><i class="fa-solid fa-sliders"></i> تخصيص</button>
   <button class="topbtn primary" id="btnExportCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+  <div class="topbtn" id="userChip"><i class="fa-solid fa-user"></i> <?= htmlspecialchars($_SESSION['user'] ?? '') ?></div>
+  <a class="topbtn" href="/logout.php" title="تسجيل الخروج"><i class="fa-solid fa-right-from-bracket"></i></a>
 </div>
 
 <div id="floorbar">
@@ -374,6 +391,16 @@
         <button class="btn ghost" id="btnCancelReplace">Cancel</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- Previous Files panel (server-saved projects) -->
+<div id="projectsOverlay" class="overlay hidden">
+  <div class="popup bigmodal" style="width:640px">
+    <button class="closeModal" id="closeProjectsPanel"><i class="fa-solid fa-xmark"></i></button>
+    <h2>الملفات السابقة</h2>
+    <div class="sub">المشاريع المحفوظة على السيرفر — يمكن لأي شخص من الفريق فتحها والتعديل عليها</div>
+    <div id="projectsBody"></div>
   </div>
 </div>
 

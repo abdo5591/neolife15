@@ -1262,24 +1262,17 @@
     for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
     return u8;
   }
-  async function saveProject() {
+  function buildProjectPayload() {
     const srcPayload = {};
     for (const [id, s] of Object.entries(sources)) srcPayload[id] = u8ToB64(s.bytes);
-    const payload = {
+    return {
       app: 'neolife-plan-placement', version: 1,
       name: $('#projectName').value || 'Untitled Project',
       sources: srcPayload,
       floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })),
     };
-    const json = JSON.stringify(payload);
-    const filename = (payload.name || 'project').replace(/[^\w\- ]+/g, '').trim() + '.neoplan.json';
-    const ok = await downloadBlob(filename, new Blob([json], { type: 'application/json' }));
-    toast(ok ? 'Project saved' : 'Download isn\'t available here — try again, or use Export CSV / Legend to keep your work');
   }
-  async function loadProjectFile(file) {
-    const text = await file.text();
-    let payload;
-    try { payload = JSON.parse(text); } catch (e) { toast('That file is not a valid project file'); return; }
+  function applyProjectPayload(payload) {
     sources = {}; floors = []; srcCounter = 0; floorCounter = 0; currentFloorId = null;
     for (const [id, b64] of Object.entries(payload.sources || {})) {
       sources[id] = { bytes: b64ToU8(b64), pdfDoc: null };
@@ -1301,9 +1294,105 @@
     } else {
       $('#emptyState').classList.remove('hidden');
     }
-    toast('Project loaded');
     scheduleDraftSave();
   }
+  async function downloadProjectLocal() {
+    const payload = buildProjectPayload();
+    const json = JSON.stringify(payload);
+    const filename = (payload.name || 'project').replace(/[^\w\- ]+/g, '').trim() + '.neoplan.json';
+    const ok = await downloadBlob(filename, new Blob([json], { type: 'application/json' }));
+    toast(ok ? 'تم تنزيل نسخة محلية' : 'Download isn\'t available here — try again, or use Export CSV / Legend to keep your work');
+  }
+  async function loadProjectFile(file) {
+    const text = await file.text();
+    let payload;
+    try { payload = JSON.parse(text); } catch (e) { toast('That file is not a valid project file'); return; }
+    currentServerProjectId = null;
+    applyProjectPayload(payload);
+    toast('Project loaded');
+  }
+
+  // ---------- server-side project storage ("الملفات السابقة") ----------
+  let currentServerProjectId = null;
+  async function saveProjectToServer() {
+    const btn = $('#btnSaveProject');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جارِ الحفظ...';
+    try {
+      const payload = buildProjectPayload();
+      const res = await fetch('/projects.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: currentServerProjectId, name: payload.name, data: payload }),
+      });
+      if (res.status === 401) { toast('انتهت الجلسة — يرجى تسجيل الدخول من جديد'); setTimeout(() => location.reload(), 1200); return; }
+      const result = await res.json();
+      if (!res.ok || !result.ok) { toast('تعذر الحفظ على السيرفر: ' + (result.error || res.status)); return; }
+      currentServerProjectId = result.id;
+      toast('تم الحفظ على السيرفر');
+    } catch (e) {
+      toast('تعذر الحفظ على السيرفر — تحقق من الاتصال وحاول مرة أخرى');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+  function fmtProjectDate(iso) {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) { return iso; }
+  }
+  async function openProjectsPanel() {
+    $('#projectsOverlay').classList.remove('hidden');
+    const body = $('#projectsBody');
+    body.innerHTML = '<div class="projects-loading"><i class="fa-solid fa-spinner fa-spin"></i> جارِ التحميل...</div>';
+    try {
+      const res = await fetch('/projects.php?action=list');
+      if (res.status === 401) { body.innerHTML = '<div class="projects-error">انتهت الجلسة — يرجى تسجيل الدخول من جديد</div>'; return; }
+      const result = await res.json();
+      if (!res.ok || !result.ok) { body.innerHTML = '<div class="projects-error">تعذر التحميل</div>'; return; }
+      renderProjectsList(result.projects || []);
+    } catch (e) {
+      body.innerHTML = '<div class="projects-error">تعذر الاتصال بالسيرفر</div>';
+    }
+  }
+  function renderProjectsList(list) {
+    const body = $('#projectsBody');
+    body.innerHTML = '';
+    if (!list.length) { body.innerHTML = '<div class="projects-empty">لا توجد مشاريع محفوظة بعد</div>'; return; }
+    list.forEach(p => {
+      const row = el('div', 'projrow');
+      row.innerHTML = `<div class="pinfo">
+          <div class="pname">${escapeHtml(p.name)}</div>
+          <div class="pmeta">آخر تعديل ${escapeHtml(fmtProjectDate(p.updated_at))} — بواسطة ${escapeHtml(p.updated_by)}</div>
+        </div>
+        <button class="projopen" data-id="${p.id}"><i class="fa-solid fa-folder-open"></i> فتح</button>`;
+      row.querySelector('.projopen').addEventListener('click', () => openServerProject(p.id));
+      body.appendChild(row);
+    });
+  }
+  async function openServerProject(id) {
+    if (floors.length && !confirm('فتح مشروع آخر سيستبدل العمل الحالي في الشاشة (نسختك المحلية المحفوظة تبقى كما هي). متابعة؟')) return;
+    const body = $('#projectsBody');
+    const prevHtml = body.innerHTML;
+    body.innerHTML = '<div class="projects-loading"><i class="fa-solid fa-spinner fa-spin"></i> جارِ فتح المشروع...</div>';
+    try {
+      const res = await fetch('/projects.php?action=get&id=' + encodeURIComponent(id));
+      if (res.status === 401) { body.innerHTML = '<div class="projects-error">انتهت الجلسة — يرجى تسجيل الدخول من جديد</div>'; return; }
+      const result = await res.json();
+      if (!res.ok || !result.ok) { body.innerHTML = prevHtml; toast('تعذر فتح المشروع'); return; }
+      currentServerProjectId = result.project.id;
+      applyProjectPayload(result.project.data);
+      closeProjectsPanel();
+      toast('تم فتح المشروع');
+    } catch (e) {
+      body.innerHTML = prevHtml;
+      toast('تعذر الاتصال بالسيرفر');
+    }
+  }
+  function closeProjectsPanel() { $('#projectsOverlay').classList.add('hidden'); }
 
   // ---------- draft autosave (survives refresh/close without an explicit Save) ----------
   const DRAFT_DB_NAME = 'neolife_draft_db', DRAFT_STORE = 'draft', DRAFT_KEY = 'current';
@@ -1415,10 +1504,15 @@
       renderPdfPickerBody();
     });
 
-    $('#btnSaveProject').addEventListener('click', saveProject);
+    $('#btnSaveProject').addEventListener('click', saveProjectToServer);
+    $('#btnDownloadLocal').addEventListener('click', downloadProjectLocal);
     $('#btnLoadProject').addEventListener('click', () => $('#fileInputProject').click());
     $('#fileInputProject').addEventListener('change', (e) => { if (e.target.files[0]) loadProjectFile(e.target.files[0]); e.target.value = ''; });
     $('#projectName').addEventListener('input', scheduleDraftSave);
+
+    $('#btnProjectsPanel').addEventListener('click', openProjectsPanel);
+    $('#closeProjectsPanel').addEventListener('click', closeProjectsPanel);
+    $('#projectsOverlay').addEventListener('click', (e) => { if (e.target.id === 'projectsOverlay') closeProjectsPanel(); });
 
     $('#closePopup').addEventListener('click', closePopup);
     $('#popupOverlay').addEventListener('click', (e) => { if (e.target.id === 'popupOverlay') closePopup(); });
@@ -1611,7 +1705,8 @@
              !$('#legendOverlay').classList.contains('hidden') ||
              !$('#csvOverlay').classList.contains('hidden') ||
              !$('#customizeOverlay').classList.contains('hidden') ||
-             !$('#pdfPickerOverlay').classList.contains('hidden');
+             !$('#pdfPickerOverlay').classList.contains('hidden') ||
+             !$('#projectsOverlay').classList.contains('hidden');
     }
     document.addEventListener('keydown', (e) => {
       const active = document.activeElement;
@@ -1625,6 +1720,7 @@
         if (armedCode) disarm();
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
         else if (!$('#pdfPickerOverlay').classList.contains('hidden')) closePdfPicker();
+        else if (!$('#projectsOverlay').classList.contains('hidden')) closeProjectsPanel();
         return;
       }
       // Delete/Backspace while a zone is selected (and not typing in a field) removes it immediately

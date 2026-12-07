@@ -13,10 +13,10 @@
 // keeps working either way; the JSON file is also kept in sync as a
 // human-readable mirror you can open from the File Manager.
 //
-// Anyone who can reach this URL with a POST can overwrite the saved
-// configuration — there is no login gate on this (none was asked for); if
-// that's a concern, this file is the place to add a simple shared passcode
-// check.
+// Gated behind the app's shared login (auth.php) — only one of the 4 named
+// accounts can reach this (checked below, after the CORS preflight).
+require_once __DIR__ . '/auth.php';
+
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
@@ -25,6 +25,8 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+
+auth_require_api();
 
 $dataDir = __DIR__ . '/data';
 $dbFile = $dataDir . '/neolife.sqlite';

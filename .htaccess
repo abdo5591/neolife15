@@ -1,3 +1,5 @@
+DirectoryIndex index.php index.html
+
 # Force the browser (and any CDN) to always revalidate the app's own
 # code/markup/data files with the server on every load, instead of trusting
 # a long max-age blindly for up to 7 days. "no-cache" does NOT mean "don't
@@ -6,7 +8,7 @@
 # guaranteeing every visitor gets the latest app.js/index.html right after a
 # deploy, without anyone needing a hard-refresh.
 <IfModule mod_headers.c>
-  <FilesMatch "\.(html|js|json)$">
+  <FilesMatch "\.(html|php|js|json)$">
     Header set Cache-Control "no-cache, must-revalidate"
   </FilesMatch>
   <FilesMatch "\.(png|jpg|jpeg|gif|svg|webp|ico|woff2?)$">
