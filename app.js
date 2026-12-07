@@ -103,6 +103,7 @@
     } catch (e) {
       systemsData = { groups: [] };
     }
+    rebuildCodeToMarkerTypeMap();
   }
 
   async function init() {
@@ -174,10 +175,13 @@
     list.appendChild(frag);
   }
 
-  // ---------- group icons (same marker symbols used for devices on the plan) ----------
-  // Each top-level group ("التحكم والإضاءة", "الأمن والشبكات"...) can carry one of the same
-  // icon/color types symbols.js already draws on the floor plan, so the group is recognizable
-  // at a glance in both the device catalog sidebar and the Customize modal. DEVICE_TYPES and
+  // ---------- marker-type icons (same marker symbols used for devices on the plan) ----------
+  // Both a top-level group ("التحكم والإضاءة"...) and, more importantly, each individual system/
+  // بند row ("ZIGBEE SWITCHES"...) can be assigned one of the same icon/color types symbols.js
+  // already draws on the floor plan. For a system, this isn't just a label badge: it becomes the
+  // actual symbol used on the plan (and in the legend/printed plan) for every product placed from
+  // that system — see rebuildCodeToMarkerTypeMap()/markerTypeForCode() below — so looking at the
+  // drawing and looking at the device catalog use the exact same visual language. DEVICE_TYPES and
   // DEFAULT_TYPE come from symbols.js (loaded before this file).
   const GROUP_ICON_OPTIONS = [...DEVICE_TYPES, DEFAULT_TYPE];
   function deviceTypeByKey(key) {
@@ -189,6 +193,10 @@
     // the user actually picks one via the picker.
     if (g && g.icon) return g.icon;
     return classify((g && g.label_ar) || '').key;
+  }
+  function systemIconKey(s) {
+    if (s && s.markerType) return s.markerType;
+    return classify((s && s.label_ar) || '').key;
   }
   function groupIconSvg(iconKey, size) {
     const sz = size || 24;
@@ -204,30 +212,52 @@
   function onDocClickCloseGroupIconPicker(e) {
     if (openGroupIconPicker && !openGroupIconPicker.contains(e.target)) closeGroupIconPicker();
   }
-  function toggleGroupIconPicker(anchorBtn, group, titleRow) {
+  // Generic popover: `currentKey` highlights the active option, `onSelect(key)` is called with the
+  // chosen type's key, `containerEl` is the positioned (position:relative) element the popover is
+  // anchored inside of. Used both for a top-level group's badge and a system's marker-type badge.
+  function toggleIconTypePicker(anchorBtn, currentKey, onSelect, containerEl) {
     const wasOpenForThis = openGroupIconPicker && openGroupIconPicker._anchor === anchorBtn;
     closeGroupIconPicker();
     if (wasOpenForThis) return;
     const pop = el('div', 'icon-picker');
     pop._anchor = anchorBtn;
-    const current = groupIconKey(group);
     GROUP_ICON_OPTIONS.forEach(t => {
       const opt = document.createElement('button');
       opt.type = 'button';
-      opt.className = 'icon-picker-opt' + (current === t.key ? ' active' : '');
+      opt.className = 'icon-picker-opt' + (currentKey === t.key ? ' active' : '');
       opt.innerHTML = `${groupIconSvg(t.key, 24)}<span>${escapeHtml(t.label)}</span>`;
       opt.addEventListener('click', (e) => {
         e.stopPropagation();
-        group.icon = t.key;
         closeGroupIconPicker();
-        renderCustomizeBody();
-        scheduleCustomizeSave();
+        onSelect(t.key);
       });
       pop.appendChild(opt);
     });
-    titleRow.appendChild(pop);
+    containerEl.appendChild(pop);
     openGroupIconPicker = pop;
     setTimeout(() => document.addEventListener('mousedown', onDocClickCloseGroupIconPicker, true), 0);
+  }
+
+  // ---------- which marker symbol to actually draw for a placed product ----------
+  // If the product's code has been filed under a system/بند that was given an explicit marker
+  // type, that wins — the whole point being: every item from "ZIGBEE SWITCHES" always draws as a
+  // switch on the plan, regardless of that particular product's own name. Otherwise, fall back to
+  // the original per-name guess (classify()) exactly as before, so anything not yet organized into
+  // a system still gets a reasonable icon.
+  let codeToMarkerType = {};
+  function rebuildCodeToMarkerTypeMap() {
+    codeToMarkerType = {};
+    const groups = (systemsData && systemsData.groups) || [];
+    groups.forEach(g => {
+      (g.systems || []).forEach(s => {
+        if (!s.markerType) return;
+        (s.codes || []).forEach(code => { codeToMarkerType[code] = s.markerType; });
+      });
+    });
+  }
+  function markerTypeForCode(code, fallbackName) {
+    const key = code && codeToMarkerType[code];
+    return key ? deviceTypeByKey(key) : classify(fallbackName || '');
   }
 
   // ---------- catalog search matching (name, code, category, price, description) ----------
@@ -273,6 +303,7 @@
         const row = el('div', 'sysrow' + (isOpen ? ' open' : ''));
         row.innerHTML = `<img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">
           <div class="sysname">${escapeHtml(s.label_ar || s.id)}</div>
+          <span class="sys-marker-badge" title="نفس الرمز الذي يظهر في الرسمة لمنتجات هذا البند">${groupIconSvg(systemIconKey(s), 18)}</span>
           <div class="syscount">${(s.codes || []).length}</div>
           <i class="fa-solid fa-chevron-left chev"></i>`;
         const panel = el('div', 'sysproducts hidden');
@@ -457,7 +488,11 @@
       iconBtn.innerHTML = groupIconSvg(groupIconKey(g), 26);
       iconBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        toggleGroupIconPicker(iconBtn, g, titleRow);
+        toggleIconTypePicker(iconBtn, groupIconKey(g), (key) => {
+          g.icon = key;
+          renderCustomizeBody();
+          scheduleCustomizeSave();
+        }, titleRow);
       });
       titleRow.appendChild(iconBtn);
       titleRow.appendChild(el('span', 'label', escapeHtml(g.label_ar || g.id)));
@@ -488,6 +523,9 @@
               <button class="icon-upload-btn" title="رفع صورة للبند"><i class="fa-solid fa-camera"></i></button>
               <input type="file" accept="image/*" class="icon-file-input" hidden>
             </div>
+            <div class="sys-marker-wrap">
+              <button class="sys-marker-btn" title="رمز هذا البند على المخطط — نفس الرمز يُرسم تلقائيًا لأي منتج منه">${groupIconSvg(systemIconKey(s), 24)}</button>
+            </div>
             <div class="name">${escapeHtml(s.label_ar || s.id)}</div>
             <button class="btn-sm ghost rename-sys" title="إعادة تسمية البند"><i class="fa-solid fa-pen"></i></button>
             <button class="btn-sm danger del-sys" title="حذف البند"><i class="fa-solid fa-trash"></i></button>
@@ -497,6 +535,15 @@
             <input placeholder="ابحث لإضافة منتج (اسم، كود، سعر أو وصف)…">
             <div class="cz-results hidden"></div>
           </div>`;
+        const sysMarkerBtn = card.querySelector('.sys-marker-btn');
+        sysMarkerBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleIconTypePicker(sysMarkerBtn, systemIconKey(s), (key) => {
+            s.markerType = key;
+            renderCustomizeBody();
+            scheduleCustomizeSave();
+          }, card.querySelector('.sys-marker-wrap'));
+        });
         card.querySelector('.rename-sys').addEventListener('click', () => renameSystem(s));
         card.querySelector('.del-sys').addEventListener('click', () => deleteSystem(g, s));
         const iconFileInput = card.querySelector('.icon-file-input');
@@ -588,7 +635,9 @@
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'unknown error');
       systemsData = JSON.parse(JSON.stringify(customizeDraft));
+      rebuildCodeToMarkerTypeMap();
       renderSidebar();
+      renderMarkers(); // a changed marker-type for a system should repaint already-placed devices right away
       setSaveStatus('saved');
       if (!silent) toast('تم حفظ التحديث');
     } catch (e) {
@@ -825,7 +874,7 @@
     if (!floor) return;
     floor.placements.forEach(p => {
       const cat = catalogByCode[p.code];
-      const type = classify(cat ? cat.name : '');
+      const type = markerTypeForCode(p.code, cat ? cat.name : '');
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'marker');
       g.dataset.nx = p.x; g.dataset.ny = p.y; g.dataset.pid = p.id;
@@ -1450,7 +1499,7 @@
     const tbody = el('tbody');
     rows.forEach(r => {
       const name = r.c ? r.c.name : r.code;
-      const type = classify(name);
+      const type = markerTypeForCode(r.code, name);
       const tr = el('tr', 'legend-row');
       tr.title = 'اضغط لتحديد مكانه في الرسمة';
       tr.innerHTML = `
@@ -1529,7 +1578,7 @@
     let html = '<table class="ptable"><thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead><tbody>';
     rows.forEach(r => {
       const name = r.c ? r.c.name : r.code;
-      const type = classify(name);
+      const type = markerTypeForCode(r.code, name);
       html += `<tr>
         <td><svg width="22" height="22" viewBox="-20 -20 40 40">${markerGroup(type.key, type.color)}</svg></td>
         <td class="imgcell">${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td>
@@ -1579,7 +1628,7 @@
     const markerDiam = Math.max(20, Math.min(60, vp.width * 0.016));
     for (const p of floor.placements) {
       const cat = catalogByCode[p.code];
-      const type = classify(cat ? cat.name : '');
+      const type = markerTypeForCode(p.code, cat ? cat.name : '');
       const img = await markerImageFor(type.key, type.color, p.qty);
       if (!img) continue;
       const px = p.x * vp.width, py = p.y * vp.height;

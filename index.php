@@ -224,6 +224,7 @@
   .sysrow.open{border-color:var(--accent);background:#eff6ff;margin-bottom:0;border-radius:9px 9px 0 0}
   .sysrow img,.sysrow .noimg{width:36px;height:36px;border-radius:7px;object-fit:contain;background:#f1f5f9;flex:0 0 auto}
   .sysrow .sysname{flex:1;font-size:14px;font-weight:700}
+  .sysrow .sys-marker-badge{display:inline-flex;flex:0 0 auto}
   .sysrow .syscount{font-size:11px;color:var(--ink-2);background:#f1f5f9;border-radius:999px;padding:2px 8px}
   .sysrow .chev{color:var(--ink-2);transition:transform .15s}
   .sysrow.open .chev{transform:rotate(90deg)}
@@ -246,9 +247,12 @@
   .icon-picker-opt:hover{background:var(--panel-2)}
   .icon-picker-opt.active{border-color:var(--accent);background:#eff6ff;color:var(--ink);font-weight:700}
   .cz-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;background:var(--panel-2)}
-  .cz-card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .cz-card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;position:relative}
   .cz-icon-wrap{position:relative;flex:0 0 auto}
   .cz-sys-icon{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff;display:block}
+  .sys-marker-wrap{position:relative;flex:0 0 auto}
+  .sys-marker-btn{width:40px;height:40px;border:1px solid var(--border);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .sys-marker-btn:hover{background:var(--panel-2);border-color:var(--accent)}
   .cz-icon-wrap .noimg.cz-sys-icon{display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:17px}
   .cz-icon-wrap .icon-upload-btn{position:absolute;bottom:-5px;right:-5px;width:20px;height:20px;border-radius:999px;background:var(--accent);color:#fff;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:9.5px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
   .cz-icon-wrap .icon-upload-btn:hover{background:#1d4ed8}
