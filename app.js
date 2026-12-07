@@ -1,6 +1,13 @@
 /* app.js — NEO LIFE floor-plan device placement tool */
 (() => {
   'use strict';
+  // Replaced with the deploy's git SHA by .github/workflows/deploy.yml (same cache-busting
+  // trick already used for the app.js/symbols.js <script> tags) — the host's CDN serves
+  // catalog.json and the image bundles with its own fixed week-long cache regardless of our
+  // own Cache-Control headers, so a static "catalog.json" URL can keep returning a stale,
+  // pre-deploy copy (e.g. missing a just-added product) for days. Appending ?v=BUILD_V makes
+  // every deploy a brand-new URL for these fetches, which is never a stale cache hit.
+  const BUILD_V = 'DEV_BUILD';
   const pdfAvailable = typeof pdfjsLib !== 'undefined';
   if (pdfAvailable) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -78,7 +85,7 @@
     const idxs = Array.from({ length: IMAGE_BUNDLE_COUNT }, (_, i) => i);
     await Promise.all(idxs.map(async (i) => {
       try {
-        const res = await fetch(`bundles/img_bundle_${i}.json`);
+        const res = await fetch(`bundles/img_bundle_${i}.json?v=${BUILD_V}`);
         const obj = await res.json();
         Object.assign(imageMap, obj);
       } catch (e) { /* that bundle just won't have images available */ }
@@ -99,7 +106,7 @@
 
   async function init() {
     try {
-      const res = await fetch('catalog.json');
+      const res = await fetch(`catalog.json?v=${BUILD_V}`);
       catalog = await res.json();
     } catch (e) {
       catalog = [];

@@ -35,6 +35,10 @@ jobs:
           v="${GITHUB_SHA::12}"
           sed -i -E "s/(src=\"(app|symbols)\.js)(\"|\?[^\"]*\")/\1?v=${v}\"/g" index.php
           grep -n '\.js' index.php
+          # Same trick for app.js's own fetches of catalog.json/the image bundles — see the
+          # BUILD_V comment in app.js for why these need it too.
+          sed -i "s/const BUILD_V = '[^']*'/const BUILD_V = '${v}'/" app.js
+          grep -n 'BUILD_V' app.js
 
       - name: Deploy via rsync over SSH
         run: |
