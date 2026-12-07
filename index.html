@@ -59,12 +59,12 @@
   #viewport.armed{cursor:crosshair}
   #canvasWrap{position:absolute;top:0;left:0;transform-origin:0 0;box-shadow:0 2px 24px rgba(0,0,0,.18)}
   #planCanvas{display:block;background:#fff}
-  #markerSvg{position:absolute;top:0;left:0;overflow:visible}
+  #markerSvg{position:absolute;top:0;left:0;overflow:visible;pointer-events:none}
   #markerTooltip{position:fixed;z-index:50;background:#0f172a;color:#fff;padding:7px 11px;border-radius:8px;font-size:12px;line-height:1.45;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.3);max-width:240px}
   #markerTooltip .mt-name{font-weight:700;margin-bottom:2px}
   #markerTooltip .mt-code{color:#94a3b8;font-size:11px;margin-bottom:3px}
   #markerTooltip .mt-price{color:#4ade80;font-weight:600}
-  .marker{cursor:grab}
+  .marker{cursor:grab;pointer-events:auto}
   .marker.dragging{cursor:grabbing}
   .marker.dragging circle:first-child{filter:brightness(1.25)}
   .marker:hover circle:first-child{filter:brightness(1.15)}
