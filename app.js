@@ -1567,24 +1567,43 @@
       btn.innerHTML = origHtml;
     }
   }
+  // {text, today} — "today" (same local calendar day as now) shows just the time, in
+  // green, since the date itself would be redundant; anything older shows date+time.
   function fmtProjectDate(iso) {
     try {
       const d = new Date(iso);
-      return d.toLocaleString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    } catch (e) { return iso; }
+      const now = new Date();
+      const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+      if (sameDay) {
+        return { text: d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }), today: true };
+      }
+      return { text: d.toLocaleString('ar-EG', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }), today: false };
+    } catch (e) { return { text: iso, today: false }; }
+  }
+  let projectsPollTimer = null;
+  function toggleProjectsPanel() {
+    if ($('#projectsPanel').classList.contains('hidden')) openProjectsPanel();
+    else closeProjectsPanel();
   }
   async function openProjectsPanel() {
-    $('#projectsOverlay').classList.remove('hidden');
+    $('#projectsPanel').classList.remove('hidden');
+    await refreshProjectsList();
+    // "Live" updates — if a teammate saves while this is open, the list picks it up
+    // on its own without having to close and reopen the dropdown.
+    clearInterval(projectsPollTimer);
+    projectsPollTimer = setInterval(refreshProjectsList, 7000);
+  }
+  async function refreshProjectsList(silent) {
     const body = $('#projectsBody');
-    body.innerHTML = '<div class="projects-loading"><i class="fa-solid fa-spinner fa-spin"></i> جارِ التحميل...</div>';
+    if (!silent) body.innerHTML = '<div class="projects-loading"><i class="fa-solid fa-spinner fa-spin"></i> جارِ التحميل...</div>';
     try {
       const res = await fetch('/projects.php?action=list');
       if (res.status === 401) { body.innerHTML = '<div class="projects-error">انتهت الجلسة — يرجى تسجيل الدخول من جديد</div>'; return; }
       const result = await res.json();
-      if (!res.ok || !result.ok) { body.innerHTML = '<div class="projects-error">تعذر التحميل</div>'; return; }
+      if (!res.ok || !result.ok) { if (!silent) body.innerHTML = '<div class="projects-error">تعذر التحميل</div>'; return; }
       renderProjectsList(result.projects || []);
     } catch (e) {
-      body.innerHTML = '<div class="projects-error">تعذر الاتصال بالسيرفر</div>';
+      if (!silent) body.innerHTML = '<div class="projects-error">تعذر الاتصال بالسيرفر</div>';
     }
   }
   function renderProjectsList(list) {
@@ -1592,14 +1611,17 @@
     body.innerHTML = '';
     if (!list.length) { body.innerHTML = '<div class="projects-empty">لا توجد مشاريع محفوظة بعد</div>'; return; }
     list.forEach(p => {
-      const row = el('div', 'projrow');
-      row.innerHTML = `<div class="pinfo">
-          <div class="pname">${escapeHtml(p.name)}</div>
-          <div class="pmeta">آخر تعديل ${escapeHtml(fmtProjectDate(p.updated_at))} — بواسطة ${escapeHtml(p.updated_by)}</div>
+      const when = fmtProjectDate(p.updated_at);
+      const card = el('div', 'projcard');
+      card.innerHTML = `
+        <div class="pname">${escapeHtml(p.name)}</div>
+        <div class="prow">
+          <span class="ptime${when.today ? ' today' : ''}">${escapeHtml(when.text)}</span>
+          <span class="pby">${escapeHtml(p.updated_by)}</span>
         </div>
-        <button class="projopen" data-id="${p.id}"><i class="fa-solid fa-folder-open"></i> فتح</button>`;
-      row.querySelector('.projopen').addEventListener('click', () => openServerProject(p.id));
-      body.appendChild(row);
+        <div class="prow"><span></span><span class="ptotal">${money(p.total)}</span></div>`;
+      card.addEventListener('click', () => openServerProject(p.id));
+      body.appendChild(card);
     });
   }
   async function openServerProject(id) {
@@ -1621,7 +1643,11 @@
       toast('تعذر الاتصال بالسيرفر');
     }
   }
-  function closeProjectsPanel() { $('#projectsOverlay').classList.add('hidden'); }
+  function closeProjectsPanel() {
+    $('#projectsPanel').classList.add('hidden');
+    clearInterval(projectsPollTimer);
+    projectsPollTimer = null;
+  }
 
   // ---------- draft autosave (survives refresh/close without an explicit Save) ----------
   const DRAFT_DB_NAME = 'neolife_draft_db', DRAFT_STORE = 'draft', DRAFT_KEY = 'current';
@@ -1741,9 +1767,16 @@
     $('#projectName').addEventListener('input', scheduleDraftSave);
 
     $('#btnNewProject').addEventListener('click', startNewProject);
-    $('#btnProjectsPanel').addEventListener('click', openProjectsPanel);
+    $('#btnProjectsPanel').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectsPanel(); });
     $('#closeProjectsPanel').addEventListener('click', closeProjectsPanel);
-    $('#projectsOverlay').addEventListener('click', (e) => { if (e.target.id === 'projectsOverlay') closeProjectsPanel(); });
+    // Corner dropdown, not a modal — a click anywhere outside it (and outside its toggle
+    // button) closes it, same feel as any other dropdown menu.
+    document.addEventListener('click', (e) => {
+      const panel = $('#projectsPanel');
+      if (panel.classList.contains('hidden')) return;
+      if (panel.contains(e.target) || e.target.closest('#btnProjectsPanel')) return;
+      closeProjectsPanel();
+    });
 
     $('#closePopup').addEventListener('click', closePopup);
     $('#popupOverlay').addEventListener('click', (e) => { if (e.target.id === 'popupOverlay') closePopup(); });
@@ -1924,13 +1957,13 @@
     });
 
     function overlayOpen() {
-      // Note: #legendPanel is deliberately NOT included here — it's a non-blocking docked panel,
-      // not a modal, so shortcuts/pan/zoom/placement should keep working while it's open.
+      // Note: #legendPanel and #projectsPanel are deliberately NOT included here — they're
+      // non-blocking docked panels, not modals, so shortcuts/pan/zoom/placement should keep
+      // working while either is open.
       return !$('#popupOverlay').classList.contains('hidden') ||
              !$('#csvOverlay').classList.contains('hidden') ||
              !$('#customizeOverlay').classList.contains('hidden') ||
-             !$('#pdfPickerOverlay').classList.contains('hidden') ||
-             !$('#projectsOverlay').classList.contains('hidden');
+             !$('#pdfPickerOverlay').classList.contains('hidden');
     }
     document.addEventListener('keydown', (e) => {
       const active = document.activeElement;
@@ -1944,7 +1977,7 @@
         if (armedCode) disarm();
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
         else if (!$('#pdfPickerOverlay').classList.contains('hidden')) closePdfPicker();
-        else if (!$('#projectsOverlay').classList.contains('hidden')) closeProjectsPanel();
+        else if (!$('#projectsPanel').classList.contains('hidden')) closeProjectsPanel();
         else if (!$('#legendPanel').classList.contains('hidden')) closeLegendPanel();
         return;
       }

@@ -186,17 +186,27 @@
   .pdfpicker-page.checked .pcheck{background:var(--accent);border-color:var(--accent);color:#fff}
   .pdfpicker-loading{color:var(--ink-2);font-size:13px;padding:20px;text-align:center}
 
-  /* ---- Previous Files (server projects) panel ---- */
-  #projectsBody{max-height:56vh;overflow:auto;margin:-4px -4px 0}
-  .projrow{display:flex;align-items:center;gap:12px;padding:12px 10px;border-bottom:1px solid var(--border)}
-  .projrow:last-child{border-bottom:none}
-  .projrow .pinfo{flex:1;min-width:0}
-  .projrow .pname{font-weight:600;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .projrow .pmeta{font-size:12px;color:var(--ink-2);margin-top:2px}
+  /* ---- Previous Files dropdown (server projects) — docked bottom-left, cards ---- */
+  #projectsPanel{position:fixed;left:16px;bottom:16px;width:380px;max-width:calc(100vw - 32px);
+    background:#fff;border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.22);border:1px solid var(--border);
+    z-index:60;display:flex;flex-direction:column;overflow:hidden;max-height:min(70vh,640px)}
+  #projectsPanel.hidden{display:none}
+  .projdrop-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:16px 18px 10px}
+  .projdrop-head h2{margin:0;font-size:15.5px}
+  .projdrop-head .sub{font-size:11.5px;color:var(--ink-2);margin-top:3px}
+  #projectsBody{overflow:auto;padding:4px 14px 14px;flex:1}
+  .projcard{background:#f8fafc;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:10px;
+    display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:background .15s,border-color .15s}
+  .projcard:hover{background:#eff6ff;border-color:#bfdbfe}
+  .projcard:last-child{margin-bottom:0}
+  .projcard .pname{font-weight:700;font-size:14px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .projcard .prow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--ink-2)}
+  .projcard .ptime{font-weight:600}
+  .projcard .ptime.today{color:#16a34a}
+  .projcard .pby{color:var(--ink-2)}
+  .projcard .ptotal{font-weight:700;font-size:13px;color:var(--accent);background:#eaf1ff;border-radius:8px;padding:4px 9px;white-space:nowrap}
   .projects-empty,.projects-loading,.projects-error{color:var(--ink-2);font-size:13px;padding:24px;text-align:center}
   .projects-error{color:var(--danger)}
-  .projopen{border:none;border-radius:7px;padding:8px 14px;font-weight:600;font-size:12.5px;background:var(--accent);color:#fff;white-space:nowrap;flex:0 0 auto}
-  .projopen:hover{background:#1d4ed8}
   .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.25)}
 
   /* ---- Systems (categories) view ---- */
@@ -446,14 +456,18 @@
   </div>
 </div>
 
-<!-- Previous Files panel (server-saved projects) -->
-<div id="projectsOverlay" class="overlay hidden">
-  <div class="popup bigmodal" style="width:640px">
-    <button class="closeModal" id="closeProjectsPanel"><i class="fa-solid fa-xmark"></i></button>
-    <h2>الملفات السابقة</h2>
-    <div class="sub">المشاريع المحفوظة على السيرفر — يمكن لأي شخص من الفريق فتحها والتعديل عليها</div>
-    <div id="projectsBody"></div>
+<!-- Previous Files dropdown (server-saved projects) — a non-blocking panel
+     docked to the bottom-left corner, not a full-screen modal, so it never
+     covers the canvas and loads instantly without a heavy overlay. -->
+<div id="projectsPanel" class="hidden">
+  <div class="projdrop-head">
+    <div>
+      <h2>الملفات السابقة</h2>
+      <div class="sub">محفوظة على السيرفر — لأي عضو بالفريق · تتحدث تلقائيًا</div>
+    </div>
+    <button class="panelClose" id="closeProjectsPanel"><i class="fa-solid fa-xmark"></i></button>
   </div>
+  <div id="projectsBody"></div>
 </div>
 
 <!-- PDF page picker modal (choose which pages/floors to import from an uploaded PDF) -->
