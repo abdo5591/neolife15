@@ -72,8 +72,25 @@
   .marker text{font:700 11px sans-serif;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   .marker .qtybadge{fill:#fff}
   .marker .qtytext{font:700 10px sans-serif;fill:#0f172a;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+  @keyframes markerPulseGlow{0%{filter:drop-shadow(0 0 0px #2563eb)}50%{filter:drop-shadow(0 0 9px #2563eb)}100%{filter:drop-shadow(0 0 0px #2563eb)}}
+  .marker.highlight{animation:markerPulseGlow 1.1s ease-out infinite}
 
-  #zoomCtrl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--border);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);z-index:5}
+  #zoomCtrl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--border);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);z-index:5;transition:bottom .2s}
+  #stage.legend-open #zoomCtrl{bottom:calc(46vh + 16px)}
+
+  /* ---- Device Legend panel — docked under the drawing, inside #stage (not a blocking overlay) ---- */
+  #legendPanel{position:absolute;left:0;right:0;bottom:0;max-height:46vh;background:#fff;border-top:1px solid var(--border);box-shadow:0 -6px 24px rgba(0,0,0,.16);display:flex;flex-direction:column;z-index:15;padding:14px 22px 16px}
+  #legendPanel .legend-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:2px}
+  #legendPanel .legend-head h2{margin:0;font-size:16px}
+  #legendPanel .legend-head .sub{color:var(--ink-2);font-size:12.5px;margin-top:2px}
+  #legendPanel .legend-actions{flex-wrap:wrap}
+  #legendPanel .legend-actions .btn{flex:0 0 auto}
+  .legend-row{cursor:pointer}
+  .legend-row:hover{background:#eff6ff}
+  .printopts{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--ink-2);margin-inline-start:auto}
+  .printopts label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+  .panelClose{flex:0 0 auto;width:28px;height:28px;border:none;background:#f1f5f9;border-radius:999px;color:var(--ink-2)}
+  .panelClose:hover{background:#e2e8f0}
   #zoomCtrl button{width:38px;height:38px;border:none;background:#fff;font-size:16px;color:var(--ink)}
   #zoomCtrl button:hover{background:#f1f5f9}
   #zoomCtrl button+button{border-top:1px solid var(--border)}
@@ -316,6 +333,28 @@
       <button id="btnDisarm">Done</button>
     </div>
     <div id="markerTooltip" class="hidden"></div>
+
+    <!-- Device Legend — docked directly under the drawing, not a blocking popup -->
+    <div id="legendPanel" class="hidden">
+      <div class="legend-head">
+        <div>
+          <h2>Floor Legends</h2>
+          <div class="sub">اضغط على أي سطر لتحديد مكانه في الرسمة فورًا</div>
+        </div>
+        <button class="panelClose" id="closeLegend"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modalTabs" id="legendTabs"></div>
+      <div id="legendBody"></div>
+      <div class="legend-actions">
+        <button class="btn ghost" id="btnCopyLegend"><i class="fa-regular fa-copy"></i> Copy as Text</button>
+        <button class="btn ghost" id="btnDownloadLegend"><i class="fa-solid fa-download"></i> Download Legend</button>
+        <div class="printopts">
+          <label><input type="radio" name="legendPrintMode" value="per-floor" checked> ليجند لكل طابق على حدة</label>
+          <label><input type="radio" name="legendPrintMode" value="combined"> جدول واحد مجمع في النهاية</label>
+        </div>
+        <button class="btn primary" id="btnPrintLegendPdf"><i class="fa-solid fa-print"></i> طباعة PDF (A3)</button>
+      </div>
+    </div>
   </div>
 
   <div id="sidebar">
@@ -418,22 +457,6 @@
     <div class="legend-actions">
       <button class="btn ghost" id="pdfPickerCancel">إلغاء</button>
       <button class="btn primary" id="pdfPickerConfirm"><i class="fa-solid fa-plus"></i> إضافة المحدد</button>
-    </div>
-  </div>
-</div>
-
-<!-- Legend modal -->
-<div id="legendOverlay" class="overlay hidden">
-  <div class="popup bigmodal">
-    <button class="closeModal" id="closeLegend"><i class="fa-solid fa-xmark"></i></button>
-    <h2>Floor Legends</h2>
-    <div class="sub">Symbol, product and quantity used on each floor</div>
-    <div class="modalTabs" id="legendTabs"></div>
-    <div id="legendBody"></div>
-    <div class="legend-actions">
-      <button class="btn ghost" id="btnCopyLegend"><i class="fa-regular fa-copy"></i> Copy as Text</button>
-      <button class="btn ghost" id="btnDownloadLegend"><i class="fa-solid fa-download"></i> Download Legend</button>
-      <button class="btn primary" id="btnPrintLegendPdf"><i class="fa-solid fa-print"></i> طباعة PDF (كل الطوابق)</button>
     </div>
   </div>
 </div>

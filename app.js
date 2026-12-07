@@ -568,7 +568,7 @@
       const type = classify(cat ? cat.name : '');
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       g.setAttribute('class', 'marker');
-      g.dataset.nx = p.x; g.dataset.ny = p.y;
+      g.dataset.nx = p.x; g.dataset.ny = p.y; g.dataset.pid = p.id;
       g.setAttribute('transform', `translate(${p.x * pageNaturalW},${p.y * pageNaturalH}) scale(${markerScale})`);
       let inner = markerGroup(type.key, type.color);
       if (p.qty > 1) {
@@ -1117,10 +1117,21 @@
   let legendActiveTab = 'all';
   function openLegend() {
     if (!floors.length) { toast('Add a floor plan first'); return; }
-    legendActiveTab = floors[0].id;
+    if (!legendActiveTab || (legendActiveTab !== 'all' && !floors.find(f => f.id === legendActiveTab))) {
+      legendActiveTab = floors[0].id;
+    }
     renderLegendTabs();
     renderLegendBody();
-    $('#legendOverlay').classList.remove('hidden');
+    $('#legendPanel').classList.remove('hidden');
+    $('#stage').classList.add('legend-open');
+  }
+  function closeLegendPanel() {
+    $('#legendPanel').classList.add('hidden');
+    $('#stage').classList.remove('legend-open');
+  }
+  function toggleLegendPanel() {
+    if ($('#legendPanel').classList.contains('hidden')) openLegend();
+    else closeLegendPanel();
   }
   function renderLegendTabs() {
     const bar = $('#legendTabs'); bar.innerHTML = '';
@@ -1154,14 +1165,14 @@
     if (tabId === 'all') {
       floors.forEach(f => {
         aggregateFloorByZoneRows(f).forEach(r => {
-          rows.push({ code: r.code, qty: r.qty, location: `${f.name} — ${r.zoneName || '-'}`, c: catalogByCode[r.code] });
+          rows.push({ code: r.code, qty: r.qty, location: `${f.name} — ${r.zoneName || '-'}`, c: catalogByCode[r.code], floorId: f.id, zoneName: r.zoneName });
         });
       });
     } else {
       const floor = floors.find(f => f.id === tabId);
       if (floor) {
         aggregateFloorByZoneRows(floor).forEach(r => {
-          rows.push({ code: r.code, qty: r.qty, location: r.zoneName || '-', c: catalogByCode[r.code] });
+          rows.push({ code: r.code, qty: r.qty, location: r.zoneName || '-', c: catalogByCode[r.code], floorId: floor.id, zoneName: r.zoneName });
         });
       }
     }
@@ -1170,22 +1181,54 @@
   function renderLegendBody() {
     const rows = legendRowsFor(legendActiveTab);
     const body = $('#legendBody');
+    body.innerHTML = '';
     if (!rows.length) { body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--ink-2)">No devices placed yet.</div>'; return; }
-    let html = '<table class="legend"><thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead><tbody>';
+    const table = el('table', 'legend');
+    table.innerHTML = '<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead>';
+    const tbody = el('tbody');
     rows.forEach(r => {
       const name = r.c ? r.c.name : r.code;
       const type = classify(name);
-      html += `<tr>
+      const tr = el('tr', 'legend-row');
+      tr.title = 'اضغط لتحديد مكانه في الرسمة';
+      tr.innerHTML = `
         <td class="symcell"><svg width="26" height="26" viewBox="-14 -14 28 28">${markerGroup(type.key, type.color)}</svg></td>
         <td>${imgTag(r.c ? r.c.image : null)}</td>
         <td>${escapeHtml(name)}</td>
         <td>${escapeHtml(r.code)}</td>
         <td><b>${r.qty}</b></td>
-        <td>${escapeHtml(r.location)}</td>
-      </tr>`;
+        <td>${escapeHtml(r.location)}</td>`;
+      tr.addEventListener('click', () => highlightLegendRow(r.floorId, r.code, r.zoneName));
+      tbody.appendChild(tr);
     });
-    html += '</tbody></table>';
-    body.innerHTML = html;
+    table.appendChild(tbody);
+    body.appendChild(table);
+  }
+  // Clicking a legend row jumps the live canvas to that floor (if needed), centers the view on
+  // that device's placement(s), and pulses a highlight on every matching marker — "which one(s) is
+  // this row talking about, and where are they".
+  async function highlightLegendRow(floorId, code, zoneName) {
+    const floor = floors.find(f => f.id === floorId);
+    if (!floor) return;
+    if (currentFloorId !== floorId) await switchFloor(floorId);
+    const matches = floor.placements.filter(p => p.code === code && (zoneForPoint(floor, p.x, p.y)?.name || '') === (zoneName || ''));
+    if (!matches.length) return;
+    const cx = matches.reduce((s, p) => s + p.x, 0) / matches.length;
+    const cy = matches.reduce((s, p) => s + p.y, 0) / matches.length;
+    const stage = $('#stage');
+    const panelEl = $('#legendPanel');
+    const panelH = panelEl.classList.contains('hidden') ? 0 : panelEl.getBoundingClientRect().height;
+    const visibleH = Math.max(stage.clientHeight - panelH, 80);
+    zoom = Math.max(zoom, 1.3);
+    panX = stage.clientWidth / 2 - cx * pageNaturalW * zoom;
+    panY = visibleH / 2 - cy * pageNaturalH * zoom;
+    applyTransform();
+    updateMarkerScale();
+    document.querySelectorAll('#markerSvg .marker.highlight').forEach(g => g.classList.remove('highlight'));
+    const ids = new Set(matches.map(p => p.id));
+    document.querySelectorAll('#markerSvg .marker').forEach(g => {
+      if (ids.has(g.dataset.pid)) g.classList.add('highlight');
+    });
   }
   function legendAsText(tabId) {
     const rows = legendRowsFor(tabId);
@@ -1215,6 +1258,124 @@
     });
     html += '</body></html>';
     return html;
+  }
+
+  // ---------- plan + legend printing (full drawing with icons, legend table right under it) ----------
+  function legendTableHtml(tabId) {
+    const rows = legendRowsFor(tabId);
+    if (!rows.length) return '<div style="padding:10px;color:#64748b;font-size:12.5px">لا توجد أجهزة في هذا الطابق</div>';
+    let html = '<table class="ptable"><thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead><tbody>';
+    rows.forEach(r => {
+      const name = r.c ? r.c.name : r.code;
+      const type = classify(name);
+      html += `<tr>
+        <td><svg width="22" height="22" viewBox="-20 -20 40 40">${markerGroup(type.key, type.color)}</svg></td>
+        <td class="imgcell">${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td>
+        <td>${escapeHtml(name)}</td>
+        <td>${escapeHtml(r.code)}</td>
+        <td><b>${r.qty}</b></td>
+        <td>${escapeHtml(r.location)}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    return html;
+  }
+  // A marker, rasterized as a standalone image (cached by type+color+qty) — used to stamp device
+  // icons onto the flattened plan image at print time, since that image is a single flat bitmap
+  // (not live SVG like the on-screen markers are).
+  const markerImageCache = new Map();
+  function markerImageFor(typeKey, color, qty) {
+    const key = typeKey + '|' + color + '|' + (qty > 1 ? qty : 1);
+    if (markerImageCache.has(key)) return markerImageCache.get(key);
+    let inner = markerGroup(typeKey, color);
+    if (qty > 1) {
+      inner += `<circle cx="10" cy="-10" r="8" fill="#fff" stroke="${color}" stroke-width="1.5"/><text x="10" y="-10" text-anchor="middle" dominant-baseline="central" font-family="Arial,sans-serif" font-weight="700" font-size="10" fill="#0f172a">${qty}</text>`;
+    }
+    const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 40 40">${inner}</svg>`;
+    const url = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgStr)));
+    const promise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = url;
+    });
+    markerImageCache.set(key, promise);
+    return promise;
+  }
+  // Renders one floor's PDF page + its placed device icons onto an off-screen canvas (never
+  // touches the live on-screen viewport/floor switch) at high resolution, for a crisp print.
+  async function renderFloorToImageDataUrl(floor, targetLongSidePx) {
+    const doc = await bytesToPdfDoc(floor.srcId);
+    const page = await doc.getPage(floor.pageNum);
+    const vp1 = page.getViewport({ scale: 1 });
+    const scale = targetLongSidePx / Math.max(vp1.width, vp1.height);
+    const vp = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    const markerDiam = Math.max(20, Math.min(60, vp.width * 0.016));
+    for (const p of floor.placements) {
+      const cat = catalogByCode[p.code];
+      const type = classify(cat ? cat.name : '');
+      const img = await markerImageFor(type.key, type.color, p.qty);
+      if (!img) continue;
+      const px = p.x * vp.width, py = p.y * vp.height;
+      ctx.drawImage(img, px - markerDiam / 2, py - markerDiam / 2, markerDiam, markerDiam);
+    }
+    return canvas.toDataURL('image/png');
+  }
+  async function printFloorsWithLegend(mode) {
+    if (!floors.length) { toast('أضف طابقاً أولاً'); return; }
+    const btn = $('#btnPrintLegendPdf');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    const projectName = $('#projectName').value || 'Project';
+    let sheets = '';
+    try {
+      for (let i = 0; i < floors.length; i++) {
+        const f = floors[i];
+        btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> جارِ التحضير (${i + 1}/${floors.length})...`;
+        let imgUrl = null;
+        try { imgUrl = await renderFloorToImageDataUrl(f, 3300); } catch (e) { imgUrl = null; }
+        sheets += `<section class="sheet">
+          <div class="sheet-title">${escapeHtml(projectName)} — ${escapeHtml(f.name)}</div>
+          ${imgUrl ? `<img src="${imgUrl}">` : `<div class="missing">تعذر عرض هذا الطابق</div>`}
+          ${mode === 'per-floor' ? legendTableHtml(f.id) : ''}
+        </section>`;
+      }
+      if (mode === 'combined') {
+        sheets += `<section class="sheet legend-only">
+          <div class="sheet-title">${escapeHtml(projectName)} — All Floors (combined)</div>
+          ${legendTableHtml('all')}
+        </section>`;
+      }
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(projectName)} — Print</title>
+    <style>
+      @page{ size: A3 landscape; margin: 10mm; }
+      *{box-sizing:border-box}
+      body{font-family:Arial,sans-serif;margin:0;color:#0f172a}
+      .sheet{page-break-after:always;padding:6mm 4mm}
+      .sheet:last-child{page-break-after:auto}
+      .sheet-title{font-size:16px;font-weight:700;margin-bottom:6mm}
+      .sheet img{width:100%;height:auto;display:block;margin-bottom:6mm;max-height:70vh;object-fit:contain}
+      .missing{padding:20px;color:#b91c1c;text-align:center}
+      table.ptable{width:100%;border-collapse:collapse}
+      table.ptable th,table.ptable td{border-bottom:1px solid #e2e8f0;padding:5px 8px;text-align:left;font-size:11.5px;vertical-align:middle}
+      table.ptable th{color:#64748b;text-transform:uppercase;font-size:10px}
+      table.ptable td.imgcell img{width:30px;height:30px;object-fit:cover;border-radius:5px;background:#f1f5f9}
+    </style></head><body>${sheets}</body></html>`;
+
+    const w = window.open('', '_blank');
+    if (!w) { toast('المتصفح منع فتح نافذة جديدة — فعّل النوافذ المنبثقة لهذا الموقع وحاول مرة أخرى'); return; }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    w.addEventListener('load', () => setTimeout(() => w.print(), 400));
   }
 
   // ---------- CSV ----------
@@ -1518,9 +1679,8 @@
     $('#popupOverlay').addEventListener('click', (e) => { if (e.target.id === 'popupOverlay') closePopup(); });
     $('#btnCancelReplace').addEventListener('click', () => { $('#popupReplace').classList.add('hidden'); $('#popupMain').classList.remove('hidden'); });
 
-    $('#btnLegend').addEventListener('click', openLegend);
-    $('#closeLegend').addEventListener('click', () => $('#legendOverlay').classList.add('hidden'));
-    $('#legendOverlay').addEventListener('click', (e) => { if (e.target.id === 'legendOverlay') $('#legendOverlay').classList.add('hidden'); });
+    $('#btnLegend').addEventListener('click', toggleLegendPanel);
+    $('#closeLegend').addEventListener('click', closeLegendPanel);
     $('#btnCopyLegend').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(legendAsText(legendActiveTab)); toast('Legend copied'); } catch (e) { toast('Could not copy'); }
     });
@@ -1531,15 +1691,8 @@
       toast(ok ? 'Legend downloaded' : 'Download was not completed');
     });
     $('#btnPrintLegendPdf').addEventListener('click', () => {
-      // No PDF library needed: open the same legend report in a fresh tab and let the browser's
-      // own "Print" -> "Save as PDF" do the actual PDF generation — this also gets Arabic text and
-      // the device photos right for free, which a client-side PDF library often doesn't.
-      const w = window.open('', '_blank');
-      if (!w) { toast('المتصفح منع فتح نافذة جديدة — فعّل النوافذ المنبثقة لهذا الموقع وحاول مرة أخرى'); return; }
-      w.document.open();
-      w.document.write(legendAsHtml());
-      w.document.close();
-      w.addEventListener('load', () => setTimeout(() => w.print(), 300));
+      const mode = document.querySelector('input[name=legendPrintMode]:checked')?.value || 'per-floor';
+      printFloorsWithLegend(mode);
     });
 
     $('#btnExportCsv').addEventListener('click', openCsv);
@@ -1701,8 +1854,9 @@
     });
 
     function overlayOpen() {
+      // Note: #legendPanel is deliberately NOT included here — it's a non-blocking docked panel,
+      // not a modal, so shortcuts/pan/zoom/placement should keep working while it's open.
       return !$('#popupOverlay').classList.contains('hidden') ||
-             !$('#legendOverlay').classList.contains('hidden') ||
              !$('#csvOverlay').classList.contains('hidden') ||
              !$('#customizeOverlay').classList.contains('hidden') ||
              !$('#pdfPickerOverlay').classList.contains('hidden') ||
@@ -1721,6 +1875,7 @@
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
         else if (!$('#pdfPickerOverlay').classList.contains('hidden')) closePdfPicker();
         else if (!$('#projectsOverlay').classList.contains('hidden')) closeProjectsPanel();
+        else if (!$('#legendPanel').classList.contains('hidden')) closeLegendPanel();
         return;
       }
       // Delete/Backspace while a zone is selected (and not typing in a field) removes it immediately
