@@ -36,6 +36,7 @@
   let openSystemIds = new Set();     // which system rows are expanded in the sidebar
   let customizeDraft = null;         // working copy of systemsData while the Customize modal is open
   let markerDrag = null;             // in-progress drag of a placed marker: {floor, placement, startX, startY, startPx, startPy, moved, g}
+  let openGroupIconPicker = null;    // the currently-open group-icon picker popover, if any (Customize modal)
 
   // ---------- zones (rooms/spaces — for assigning placed devices to a room later) ----------
   // floor.zones: [{ id, name, shapes: [ [{x,y},...], ... ] }]  (shapes: normally one ring; more than
@@ -160,10 +161,7 @@
     list.innerHTML = '';
     let items = catalog;
     if (q) {
-      items = catalog.filter(c =>
-        (c.name || '').toLowerCase().includes(q) ||
-        (c.code || '').toLowerCase().includes(q) ||
-        (c.category || '').toLowerCase().includes(q));
+      items = catalog.filter(c => catalogItemMatches(c, q));
     }
     items = items.slice(0, 200); // cap render for perf
     if (!items.length) {
@@ -174,6 +172,74 @@
     const frag = document.createDocumentFragment();
     items.forEach(c => frag.appendChild(buildCatItem(c, onPick)));
     list.appendChild(frag);
+  }
+
+  // ---------- group icons (same marker symbols used for devices on the plan) ----------
+  // Each top-level group ("التحكم والإضاءة", "الأمن والشبكات"...) can carry one of the same
+  // icon/color types symbols.js already draws on the floor plan, so the group is recognizable
+  // at a glance in both the device catalog sidebar and the Customize modal. DEVICE_TYPES and
+  // DEFAULT_TYPE come from symbols.js (loaded before this file).
+  const GROUP_ICON_OPTIONS = [...DEVICE_TYPES, DEFAULT_TYPE];
+  function deviceTypeByKey(key) {
+    return GROUP_ICON_OPTIONS.find(t => t.key === key) || DEFAULT_TYPE;
+  }
+  function groupIconKey(g) {
+    // Not yet assigned by someone? Guess a sensible default from the group's own name rather
+    // than always falling back to the plain "other" dot — but don't persist the guess until
+    // the user actually picks one via the picker.
+    if (g && g.icon) return g.icon;
+    return classify((g && g.label_ar) || '').key;
+  }
+  function groupIconSvg(iconKey, size) {
+    const sz = size || 24;
+    const t = deviceTypeByKey(iconKey);
+    return `<svg width="${sz}" height="${sz}" viewBox="-14 -14 28 28">${markerGroup(t.key, t.color)}</svg>`;
+  }
+  function closeGroupIconPicker() {
+    if (!openGroupIconPicker) return;
+    openGroupIconPicker.remove();
+    openGroupIconPicker = null;
+    document.removeEventListener('mousedown', onDocClickCloseGroupIconPicker, true);
+  }
+  function onDocClickCloseGroupIconPicker(e) {
+    if (openGroupIconPicker && !openGroupIconPicker.contains(e.target)) closeGroupIconPicker();
+  }
+  function toggleGroupIconPicker(anchorBtn, group, titleRow) {
+    const wasOpenForThis = openGroupIconPicker && openGroupIconPicker._anchor === anchorBtn;
+    closeGroupIconPicker();
+    if (wasOpenForThis) return;
+    const pop = el('div', 'icon-picker');
+    pop._anchor = anchorBtn;
+    const current = groupIconKey(group);
+    GROUP_ICON_OPTIONS.forEach(t => {
+      const opt = document.createElement('button');
+      opt.type = 'button';
+      opt.className = 'icon-picker-opt' + (current === t.key ? ' active' : '');
+      opt.innerHTML = `${groupIconSvg(t.key, 24)}<span>${escapeHtml(t.label)}</span>`;
+      opt.addEventListener('click', (e) => {
+        e.stopPropagation();
+        group.icon = t.key;
+        closeGroupIconPicker();
+        renderCustomizeBody();
+        scheduleCustomizeSave();
+      });
+      pop.appendChild(opt);
+    });
+    titleRow.appendChild(pop);
+    openGroupIconPicker = pop;
+    setTimeout(() => document.addEventListener('mousedown', onDocClickCloseGroupIconPicker, true), 0);
+  }
+
+  // ---------- catalog search matching (name, code, category, price, description) ----------
+  function catalogItemMatches(c, q) {
+    const ql = (q || '').trim().toLowerCase();
+    if (!ql) return true;
+    return (c.name || '').toLowerCase().includes(ql) ||
+      (c.code || '').toLowerCase().includes(ql) ||
+      (c.category || '').toLowerCase().includes(ql) ||
+      String(c.price || '').toLowerCase().includes(ql) ||
+      (c.description_ar || '').toLowerCase().includes(ql) ||
+      (c.description_en || '').toLowerCase().includes(ql);
   }
 
   // ---------- Systems (categories) view ----------
@@ -200,7 +266,8 @@
     }
     const frag = document.createDocumentFragment();
     groups.forEach(g => {
-      frag.appendChild(el('div', 'sysgroup-head', escapeHtml(g.label_ar || g.id)));
+      const headHtml = `<span class="group-icon-badge">${groupIconSvg(groupIconKey(g), 20)}</span><span>${escapeHtml(g.label_ar || g.id)}</span>`;
+      frag.appendChild(el('div', 'sysgroup-head', headHtml));
       (g.systems || []).forEach(s => {
         const isOpen = openSystemIds.has(s.id);
         const row = el('div', 'sysrow' + (isOpen ? ' open' : ''));
@@ -235,9 +302,33 @@
       container.innerHTML = '<div class="sysempty">لم يتم تحديد منتجات لهذا البند بعد — استخدمها من صفحة "تخصيص"</div>';
       return;
     }
-    const frag = document.createDocumentFragment();
-    items.forEach(c => frag.appendChild(buildCatItem(c)));
-    container.appendChild(frag);
+    const listWrap = el('div', 'sysproducts-list');
+    // A system with many products (44 switches, say) is slow to scan by eye — a live filter
+    // by name, price or description finds the one item fast without leaving the accordion.
+    if (items.length > 6) {
+      const searchWrap = el('div', 'sysproducts-search');
+      searchWrap.innerHTML = '<input type="text" placeholder="بحث سريع: اسم أو سعر أو وصف…">';
+      container.appendChild(searchWrap);
+      const input = searchWrap.querySelector('input');
+      const renderFiltered = (q) => {
+        listWrap.innerHTML = '';
+        const filtered = q ? items.filter(c => catalogItemMatches(c, q)) : items;
+        if (!filtered.length) {
+          listWrap.innerHTML = '<div class="sysempty">لا نتائج مطابقة</div>';
+          return;
+        }
+        const frag = document.createDocumentFragment();
+        filtered.forEach(c => frag.appendChild(buildCatItem(c)));
+        listWrap.appendChild(frag);
+      };
+      input.addEventListener('input', () => renderFiltered(input.value));
+      renderFiltered('');
+    } else {
+      const frag = document.createDocumentFragment();
+      items.forEach(c => frag.appendChild(buildCatItem(c)));
+      listWrap.appendChild(frag);
+    }
+    container.appendChild(listWrap);
   }
 
   // ---------- Customize (systems) modal ----------
@@ -359,7 +450,17 @@
     groups.forEach(g => {
       const gWrap = el('div', 'cz-group');
       const titleRow = el('div', 'cz-group-title');
-      titleRow.innerHTML = `<span class="label">${escapeHtml(g.label_ar || g.id)}</span>`;
+      const iconBtn = document.createElement('button');
+      iconBtn.type = 'button';
+      iconBtn.className = 'group-icon-btn';
+      iconBtn.title = 'اختر رمز المجموعة';
+      iconBtn.innerHTML = groupIconSvg(groupIconKey(g), 26);
+      iconBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleGroupIconPicker(iconBtn, g, titleRow);
+      });
+      titleRow.appendChild(iconBtn);
+      titleRow.appendChild(el('span', 'label', escapeHtml(g.label_ar || g.id)));
       const renameGroupBtn = el('button', 'btn-sm ghost');
       renameGroupBtn.title = 'إعادة تسمية المجموعة';
       renameGroupBtn.innerHTML = '<i class="fa-solid fa-pen"></i>';
@@ -393,7 +494,7 @@
           </div>
           <div class="cz-chips"></div>
           <div class="cz-addwrap">
-            <input placeholder="ابحث لإضافة منتج (اسم أو كود)…">
+            <input placeholder="ابحث لإضافة منتج (اسم، كود، سعر أو وصف)…">
             <div class="cz-results hidden"></div>
           </div>`;
         card.querySelector('.rename-sys').addEventListener('click', () => renameSystem(s));
@@ -438,11 +539,10 @@
         const input = card.querySelector('.cz-addwrap input');
         const results = card.querySelector('.cz-results');
         input.addEventListener('input', () => {
-          const q = input.value.trim().toLowerCase();
+          const q = input.value.trim();
           if (!q) { results.classList.add('hidden'); results.innerHTML = ''; return; }
           const matches = catalog.filter(c =>
-            !s.codes.includes(c.code) &&
-            ((c.name || '').toLowerCase().includes(q) || (c.code || '').toLowerCase().includes(q))
+            !s.codes.includes(c.code) && catalogItemMatches(c, q)
           ).slice(0, 30);
           results.innerHTML = '';
           if (!matches.length) {

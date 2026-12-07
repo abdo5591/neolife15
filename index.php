@@ -213,8 +213,12 @@
   #catalogModeBar{padding:0 14px 10px}
   #btnToggleCatalogMode{width:100%;background:#eff6ff;color:var(--accent);border:1px dashed #bfdbfe;border-radius:8px;padding:8px 10px;font-size:12.5px;font-weight:600}
   #btnToggleCatalogMode:hover{background:#dbeafe}
-  .sysgroup-head{padding:12px 6px 6px;font-weight:700;font-size:12.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.03em;border-top:1px solid var(--border);margin-top:4px}
+  .sysgroup-head{display:flex;align-items:center;gap:8px;padding:12px 6px 6px;font-weight:700;font-size:12.5px;color:var(--ink-2);text-transform:uppercase;letter-spacing:.03em;border-top:1px solid var(--border);margin-top:4px}
   .sysgroup-head:first-child{border-top:none;margin-top:0}
+  .sysgroup-head .group-icon-badge{display:inline-flex;flex:0 0 auto}
+  .sysproducts-search{padding:2px 2px 8px}
+  .sysproducts-search input{width:100%;border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:12.5px;background:#fff}
+  .sysproducts-search input:focus{outline:2px solid var(--accent);outline-offset:-1px}
   .sysrow{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;cursor:pointer;border:1px solid var(--border);margin-bottom:6px;background:#fff}
   .sysrow:hover{background:var(--panel-2)}
   .sysrow.open{border-color:var(--accent);background:#eff6ff;margin-bottom:0;border-radius:9px 9px 0 0}
@@ -233,8 +237,14 @@
   /* Redesigned for clarity: bigger type throughout and large square product photos
      (not small round chips) since the team works on this screen intensively. */
   .cz-group{margin-bottom:22px;border:1px solid var(--border);border-radius:14px;padding:18px}
-  .cz-group-title{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .cz-group-title{display:flex;align-items:center;gap:10px;margin-bottom:14px;position:relative}
   .cz-group-title .label{font-weight:800;font-size:19px;color:var(--ink);flex:1}
+  .group-icon-btn{flex:0 0 auto;width:42px;height:42px;border:1px solid var(--border);border-radius:10px;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+  .group-icon-btn:hover{background:var(--panel-2);border-color:var(--accent)}
+  .icon-picker{position:absolute;top:100%;left:0;margin-top:6px;z-index:40;width:300px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .icon-picker-opt{display:flex;flex-direction:column;align-items:center;gap:4px;border:1px solid transparent;border-radius:8px;padding:7px 3px;background:none;cursor:pointer;font-size:10px;color:var(--ink-2);text-align:center;line-height:1.2}
+  .icon-picker-opt:hover{background:var(--panel-2)}
+  .icon-picker-opt.active{border-color:var(--accent);background:#eff6ff;color:var(--ink);font-weight:700}
   .cz-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;background:var(--panel-2)}
   .cz-card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
   .cz-icon-wrap{position:relative;flex:0 0 auto}
