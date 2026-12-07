@@ -38,7 +38,7 @@ if (!is_string($next) || $next === '' || $next[0] !== '/' || strpos($next, '//')
   .brand span{color:var(--accent)}
   .sub{color:var(--ink-2);font-size:13px;margin-bottom:22px}
   label{display:block;font-size:13px;color:var(--ink-2);margin-bottom:6px}
-  select,input[type="password"]{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:16px;font-family:inherit}
+  input[type="text"],input[type="password"]{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:16px;font-family:inherit}
   button{width:100%;padding:11px;border:none;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;font-size:14.5px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
   button:hover{background:#1d4ed8}
   .err{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;border-radius:8px;padding:9px 12px;font-size:13px;margin-bottom:16px}
@@ -50,13 +50,8 @@ if (!is_string($next) || $next === '' || $next[0] !== '/' || strpos($next, '//')
     <div class="sub">سجّل الدخول للمتابعة</div>
     <?php if ($error): ?><div class="err"><?= htmlspecialchars($error) ?></div><?php endif; ?>
     <input type="hidden" name="next" value="<?= htmlspecialchars($next) ?>">
-    <label>المستخدم</label>
-    <select name="username" required>
-      <option value="" disabled selected>اختر اسمك</option>
-      <?php foreach (AUTH_USERS as $u): ?>
-      <option value="<?= htmlspecialchars($u) ?>"><?= htmlspecialchars($u) ?></option>
-      <?php endforeach; ?>
-    </select>
+    <label>اسم المستخدم</label>
+    <input type="text" name="username" required autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
     <label>كلمة المرور</label>
     <input type="password" name="password" required autocomplete="current-password">
     <button type="submit"><i class="fa-solid fa-right-to-bracket"></i> دخول</button>
