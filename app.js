@@ -681,12 +681,14 @@
     renderZoneDraftPreview();
   }
 
-  // Typeahead keyboard shortcuts for the preset room names (see ZONE_PRESETS). Handles codes that
-  // share a first letter (D=Dress vs DI=Dining) by waiting a short moment to see if a second
-  // letter follows before committing to the shorter exact match.
-  let shortcutBuf = '', shortcutTimer = null;
+  // Typeahead keyboard shortcuts for the preset room names (see ZONE_PRESETS). Codes that share a
+  // first letter (D=Dress vs DI=Dining) fire INSTANTLY on every exact match — no waiting — and a
+  // quick second letter just re-arms to the longer code (D then I re-arms Dress -> Dining).
+  let shortcutBuf = '', shortcutBufTime = 0;
   function handleZoneShortcutKey(letter) {
-    clearTimeout(shortcutTimer);
+    const now = Date.now();
+    if (now - shortcutBufTime > 900) shortcutBuf = ''; // too long since last key: start a fresh sequence
+    shortcutBufTime = now;
     shortcutBuf += letter;
     let candidates = ZONE_PRESETS.filter(p => p.code.startsWith(shortcutBuf));
     if (!candidates.length) {
@@ -695,12 +697,8 @@
       if (!candidates.length) { shortcutBuf = ''; return; }
     }
     const exact = candidates.find(p => p.code === shortcutBuf);
-    const longerExists = candidates.some(p => p.code.length > shortcutBuf.length);
-    if (exact && !longerExists) { armZoneTool('rect', exact.name); shortcutBuf = ''; return; }
-    shortcutTimer = setTimeout(() => {
-      if (exact) armZoneTool('rect', exact.name);
-      shortcutBuf = '';
-    }, 450);
+    if (exact) armZoneTool('rect', exact.name); // arm immediately — never wait to see if a longer code follows
+    if (!candidates.some(p => p.code.length > shortcutBuf.length)) shortcutBuf = '';
   }
 
   function buildZoneGroupEl(z) {
@@ -818,7 +816,20 @@
     ZONE_PRESETS.forEach(p => {
       const b = el('button', 'zonepreset' + (zoneArmedName === p.name ? ' armed' : ''));
       b.innerHTML = `${escapeHtml(p.name)} <span class="k">${escapeHtml(p.code)}</span>`;
-      b.addEventListener('click', () => armZoneTool(zoneMode === 'poly' ? 'poly' : 'rect', p.name));
+      b.addEventListener('click', () => {
+        // A shape is auto-selected the instant it's closed, so clicking a preset right after
+        // drawing relabels it immediately (draw first, name it after, for speed) — whether or
+        // not the tool is still armed from "stay armed" — and still arms for the next shape.
+        const floor = currentFloor();
+        if (floor && selectedZoneIds.size > 0) {
+          selectedZoneIds.forEach(id => {
+            const z = (floor.zones || []).find(zz => zz.id === id);
+            if (z) z.name = nextZoneName(floor, p.name);
+          });
+          renderZones(); scheduleDraftSave();
+        }
+        armZoneTool(zoneMode === 'poly' ? 'poly' : 'rect', p.name);
+      });
       presetsEl.appendChild(b);
     });
 
@@ -1305,6 +1316,7 @@
       const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
 
       if (e.key === 'Escape') {
+        shortcutBuf = '';
         if (zoneMode === 'poly' && zonePolyPoints && zonePolyPoints.length) { cancelZoneDraft(); return; }
         if (zoneMode) { disarmZone(); return; }
         if (armedCode) disarm();
