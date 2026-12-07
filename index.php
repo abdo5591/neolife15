@@ -230,35 +230,41 @@
   .sysempty{font-size:11.5px;color:var(--ink-2);padding:6px 10px}
 
   /* ---- Customize modal ---- */
-  .cz-group{margin-bottom:18px;border:1px solid var(--border);border-radius:12px;padding:14px}
-  .cz-group-title{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-  .cz-group-title .label{font-weight:700;font-size:14px;color:var(--ink);flex:1}
-  .cz-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--panel-2)}
-  .cz-card-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-  .cz-card-head img,.cz-card-head .noimg{width:32px;height:32px;border-radius:6px;object-fit:contain;background:#fff}
-  .cz-card-head .name{font-weight:600;font-size:13px}
-  .cz-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-  .cz-chip{display:flex;align-items:center;gap:7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:3px 6px 3px 3px;font-size:11.5px}
-  .cz-chip img,.cz-chip .noimg{width:22px;height:22px;border-radius:999px;object-fit:cover;background:#fff;flex:0 0 auto}
-  .cz-chip .noimg{display:flex;align-items:center;justify-content:center;color:#93c5fd;font-size:11px}
-  .cz-chip button{background:transparent;border:none;color:var(--ink-2);width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
-  .cz-chip button:hover{background:#dbeafe;color:var(--danger)}
+  /* Redesigned for clarity: bigger type throughout and large square product photos
+     (not small round chips) since the team works on this screen intensively. */
+  .cz-group{margin-bottom:22px;border:1px solid var(--border);border-radius:14px;padding:18px}
+  .cz-group-title{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .cz-group-title .label{font-weight:800;font-size:19px;color:var(--ink);flex:1}
+  .cz-card{border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;background:var(--panel-2)}
+  .cz-card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .cz-card-head img,.cz-card-head .noimg{width:44px;height:44px;border-radius:8px;object-fit:contain;background:#fff}
+  .cz-card-head .name{font-weight:700;font-size:16.5px;flex:1}
+  .cz-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px;margin-bottom:12px}
+  .cz-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px}
+  .cz-tile img,.cz-tile .noimg{width:100%;aspect-ratio:1/1;border-radius:9px;object-fit:cover;background:#fff}
+  .cz-tile .noimg{display:flex;align-items:center;justify-content:center;color:#93c5fd;font-size:30px}
+  .cz-tile .tname{font-size:13.5px;font-weight:600;text-align:center;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cz-tile .tile-remove{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.92);border:none;color:var(--ink-2);width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  .cz-tile .tile-remove:hover{background:#fee2e2;color:var(--danger)}
   .cz-addgroup-row,.cz-addsystem-row{display:flex;gap:8px;align-items:center}
-  .cz-addgroup-row input,.cz-addsystem-row input{flex:1;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:12.5px}
-  .btn-sm{flex:0 0 auto;padding:7px 12px;font-size:12px;border:none;border-radius:7px;background:var(--accent);color:#fff;white-space:nowrap}
+  .cz-addgroup-row input,.cz-addsystem-row input{flex:1;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:14px}
+  .btn-sm{flex:0 0 auto;padding:9px 14px;font-size:13.5px;border:none;border-radius:8px;background:var(--accent);color:#fff;white-space:nowrap}
   .btn-sm:hover{background:#1d4ed8}
+  .btn-sm.danger{background:#fef2f2;color:var(--danger);border:1px solid #fecaca}
+  .btn-sm.danger:hover{background:#fee2e2}
+  .cz-card-head .del-sys{padding:8px 11px}
   .cz-addwrap{position:relative}
-  .cz-addwrap input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:12.5px}
-  .cz-results{position:absolute;z-index:5;left:0;right:0;top:100%;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:220px;overflow-y:auto;margin-top:4px}
-  .cz-result-item{display:flex;align-items:center;gap:9px;padding:7px 9px;font-size:12px;border-bottom:1px solid var(--border)}
+  .cz-addwrap input{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:14px}
+  .cz-results{position:absolute;z-index:5;left:0;right:0;top:100%;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:260px;overflow-y:auto;margin-top:4px}
+  .cz-result-item{display:flex;align-items:center;gap:10px;padding:9px 11px;font-size:13.5px;border-bottom:1px solid var(--border)}
   .cz-result-item:last-child{border-bottom:none}
   .cz-result-item:hover{background:var(--panel-2);cursor:pointer}
-  .cz-result-item img,.cz-result-item .noimg{width:34px;height:34px;border-radius:6px;object-fit:contain;background:#f1f5f9;flex:0 0 auto}
-  .cz-result-item .noimg{display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:14px}
+  .cz-result-item img,.cz-result-item .noimg{width:40px;height:40px;border-radius:7px;object-fit:contain;background:#f1f5f9;flex:0 0 auto}
+  .cz-result-item .noimg{display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:15px}
   .cz-result-meta{min-width:0;flex:1}
-  .cz-result-name{font-size:12px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .cz-result-code{font-size:10.5px;color:var(--ink-2)}
-  .cz-result-price{font-size:11.5px;font-weight:700;color:var(--good);white-space:nowrap}
+  .cz-result-name{font-size:13.5px;font-weight:600;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cz-result-code{font-size:11.5px;color:var(--ink-2)}
+  .cz-result-price{font-size:12.5px;font-weight:700;color:var(--good);white-space:nowrap}
 
   /* ---- Sidebar tabs (Devices / Zones) ---- */
   #sidebarTabs{display:flex;gap:4px;padding:10px 14px 0}
@@ -504,7 +510,7 @@
 
 <!-- Customize (systems) modal -->
 <div id="customizeOverlay" class="overlay hidden">
-  <div class="popup bigmodal" style="width:760px">
+  <div class="popup bigmodal" style="width:960px">
     <button class="closeModal" id="closeCustomize"><i class="fa-solid fa-xmark"></i></button>
     <h2>تخصيص الأنظمة</h2>
     <div class="sub">حدد أي منتجات حقيقية من الكتالوج تتبع كل نظام. يُحفظ كل تغيير تلقائيًا فور إجرائه.</div>

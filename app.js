@@ -34,7 +34,10 @@
   // floor.zones: [{ id, name, shapes: [ [{x,y},...], ... ] }]  (shapes: normally one ring; more than
   // one after a merge — e.g. an L-shaped room made of two rectangles kept under one name)
   let sidebarMode = 'devices';  // 'devices' | 'zones'
-  let zonesVisible = true;
+  // Zones are an editing aid, not something that should clutter the drawing while placing
+  // devices — hidden by default (fresh load/refresh included), shown only while the
+  // "الفراغات" tab is active, and hidden again the moment you switch back to "الأجهزة".
+  let zonesVisible = false;
   let zoneCounter = 0;
   let zoneMode = null;           // null | 'rect' | 'poly' — which tool is armed
   let zoneArmedName = null;      // name that will be given to the next shape drawn
@@ -282,11 +285,30 @@
     renderCustomizeBody();
     scheduleCustomizeSave();
   }
+  function deleteGroup(group) {
+    if (!customizeDraft) return;
+    const n = (group.systems || []).length;
+    const warn = n ? ` وكل بنودها الـ${n}` : '';
+    if (!confirm(`حذف مجموعة "${group.label_ar || group.id}"${warn}؟ لا يمكن التراجع.`)) return;
+    customizeDraft.groups = (customizeDraft.groups || []).filter(g => g.id !== group.id);
+    renderCustomizeBody();
+    scheduleCustomizeSave();
+  }
+  function deleteSystem(group, system) {
+    if (!confirm(`حذف بند "${system.label_ar || system.id}"؟ لا يمكن التراجع.`)) return;
+    group.systems = (group.systems || []).filter(s => s.id !== system.id);
+    renderCustomizeBody();
+    scheduleCustomizeSave();
+  }
 
   function renderCustomizeBody() {
     const body = $('#customizeBody');
     body.innerHTML = '';
     const groups = (customizeDraft && customizeDraft.groups) || [];
+    if (!groups.length) {
+      body.appendChild(el('div', 'sysempty', 'لا توجد مجموعات بعد — اضغط "إضافة مجموعة جديدة" أعلاه'));
+      return;
+    }
     groups.forEach(g => {
       const gWrap = el('div', 'cz-group');
       const titleRow = el('div', 'cz-group-title');
@@ -295,19 +317,29 @@
       addSysBtn.innerHTML = '<i class="fa-solid fa-plus"></i> بند جديد';
       addSysBtn.addEventListener('click', () => addSystem(g));
       titleRow.appendChild(addSysBtn);
+      const delGroupBtn = el('button', 'btn-sm danger');
+      delGroupBtn.title = 'حذف المجموعة';
+      delGroupBtn.innerHTML = '<i class="fa-solid fa-trash"></i>';
+      delGroupBtn.addEventListener('click', () => deleteGroup(g));
+      titleRow.appendChild(delGroupBtn);
       gWrap.appendChild(titleRow);
+      if (!(g.systems || []).length) {
+        gWrap.appendChild(el('div', 'sysempty', 'لا توجد بنود بعد في هذه المجموعة'));
+      }
       (g.systems || []).forEach(s => {
         const card = el('div', 'cz-card');
         card.innerHTML = `
           <div class="cz-card-head">
             ${s.icon ? `<img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">` : `<div class="noimg"><i class="fa-solid fa-image"></i></div>`}
             <div class="name">${escapeHtml(s.label_ar || s.id)}</div>
+            <button class="btn-sm danger del-sys" title="حذف البند"><i class="fa-solid fa-trash"></i></button>
           </div>
           <div class="cz-chips"></div>
           <div class="cz-addwrap">
             <input placeholder="ابحث لإضافة منتج (اسم أو كود)…">
             <div class="cz-results hidden"></div>
           </div>`;
+        card.querySelector('.del-sys').addEventListener('click', () => deleteSystem(g, s));
         const chipsWrap = card.querySelector('.cz-chips');
         const renderChips = () => {
           chipsWrap.innerHTML = '';
@@ -317,14 +349,16 @@
           }
           s.codes.forEach(code => {
             const c = catalogByCode[code];
-            const chip = el('span', 'cz-chip');
-            chip.innerHTML = `${imgTag(c ? c.image : null)}<span>${escapeHtml(c ? c.name : code)}</span><button><i class="fa-solid fa-xmark"></i></button>`;
-            chip.querySelector('button').addEventListener('click', () => {
+            const tile = el('div', 'cz-tile');
+            tile.innerHTML = `${imgTag(c ? c.image : null, 'cz-tile-img')}
+              <div class="tname">${escapeHtml(c ? c.name : code)}</div>
+              <button class="tile-remove" title="إزالة"><i class="fa-solid fa-xmark"></i></button>`;
+            tile.querySelector('.tile-remove').addEventListener('click', () => {
               s.codes = s.codes.filter(x => x !== code);
               renderChips();
               scheduleCustomizeSave();
             });
-            chipsWrap.appendChild(chip);
+            chipsWrap.appendChild(tile);
           });
         };
         renderChips();
@@ -895,6 +929,8 @@
     zoneArmedName = name || null;
     $('#viewport').classList.add('zonedrawing');
     sidebarMode = 'zones';
+    zonesVisible = true;
+    renderZones();
     updateSidebarTabs();
   }
   function disarmZone() {
@@ -1725,8 +1761,19 @@
       renderSidebar();
     });
 
-    $('#tabDevices').addEventListener('click', () => { sidebarMode = 'devices'; updateSidebarTabs(); });
-    $('#tabZones').addEventListener('click', () => { sidebarMode = 'zones'; updateSidebarTabs(); });
+    $('#tabDevices').addEventListener('click', () => {
+      sidebarMode = 'devices';
+      if (zoneMode) disarmZone(); // leaving the zones tab also puts away an armed drawing tool
+      zonesVisible = false;
+      renderZones();
+      updateSidebarTabs();
+    });
+    $('#tabZones').addEventListener('click', () => {
+      sidebarMode = 'zones';
+      zonesVisible = true;
+      renderZones();
+      updateSidebarTabs();
+    });
     $('#btnZonesVisible').addEventListener('click', () => { zonesVisible = !zonesVisible; renderZones(); renderZonesPanel(); });
     $('#zoneToolRect').addEventListener('click', () => { if (zoneMode === 'rect') disarmZone(); else armZoneTool('rect', zoneArmedName); });
     $('#zoneToolPoly').addEventListener('click', () => { if (zoneMode === 'poly') disarmZone(); else armZoneTool('poly', zoneArmedName); });
@@ -1974,6 +2021,7 @@
         if (zoneVertexEdit) { zoneVertexEdit = null; renderZones(); return; }
         if (zoneMode === 'poly' && zonePolyPoints && zonePolyPoints.length) { cancelZoneDraft(); return; }
         if (zoneMode) { disarmZone(); return; }
+        if (selectedZoneIds.size) { selectedZoneIds = new Set(); renderZones(); renderZonesPanel(); return; }
         if (armedCode) disarm();
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
         else if (!$('#pdfPickerOverlay').classList.contains('hidden')) closePdfPicker();
