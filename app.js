@@ -593,6 +593,120 @@
     const y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
     return [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }];
   }
+
+  // ---------- zone shape union (used by mergeSelectedZones) ----------
+  // Merging used to just keep every selected shape's own ring, so an overlap or a shared wall
+  // between two merged shapes still showed its own border down the middle. These compute the
+  // real union outline instead — the shared/overlapping edge disappears, and two shapes that sit
+  // flush against each other (no gap) come out as one seamless shape. Exact for axis-aligned
+  // rectangles (the common case, from the rect tool); a free-form shape (poly tool) falls back to
+  // a fine-grid rasterize + boundary trace, which is an approximation but seamless at normal zoom.
+  function ringIsAxisRect(ring) {
+    if (!ring || ring.length < 4) return false;
+    let pts = ring;
+    if (pts.length === 5 && Math.abs(pts[0].x - pts[4].x) < 1e-9 && Math.abs(pts[0].y - pts[4].y) < 1e-9) pts = pts.slice(0, 4);
+    if (pts.length !== 4) return false;
+    const xs = [...new Set(pts.map(p => Math.round(p.x * 1e6)))];
+    const ys = [...new Set(pts.map(p => Math.round(p.y * 1e6)))];
+    if (xs.length !== 2 || ys.length !== 2) return false;
+    for (let i = 0; i < 4; i++) {
+      const a = pts[i], b = pts[(i + 1) % 4];
+      if (Math.abs(a.x - b.x) > 1e-9 && Math.abs(a.y - b.y) > 1e-9) return false; // edge not axis-aligned
+    }
+    return true;
+  }
+  // Walks the boundary of the "inside" cells of a cols x rows grid (column/row lines at the given
+  // x/y coordinates — need not be evenly spaced) and returns the resulting ring(s). A shared edge
+  // between two inside cells is never emitted, which is what removes the internal seam.
+  function traceGrid(inside, cols, rows, xs, ys) {
+    const at = (cx, cy) => (cx < 0 || cy < 0 || cx >= cols || cy >= rows) ? 0 : inside[cy * cols + cx];
+    const edges = []; // [[cx0,cy0],[cx1,cy1]] in corner grid-index space, walked clockwise around each inside cell
+    for (let cy = 0; cy < rows; cy++) {
+      for (let cx = 0; cx < cols; cx++) {
+        if (!at(cx, cy)) continue;
+        if (!at(cx, cy - 1)) edges.push([[cx, cy], [cx + 1, cy]]);
+        if (!at(cx + 1, cy)) edges.push([[cx + 1, cy], [cx + 1, cy + 1]]);
+        if (!at(cx, cy + 1)) edges.push([[cx + 1, cy + 1], [cx, cy + 1]]);
+        if (!at(cx - 1, cy)) edges.push([[cx, cy + 1], [cx, cy]]);
+      }
+    }
+    if (!edges.length) return [];
+    const key = (p) => p[0] + ',' + p[1];
+    const startMap = new Map();
+    edges.forEach((e, i) => { const k = key(e[0]); if (!startMap.has(k)) startMap.set(k, []); startMap.get(k).push(i); });
+    const used = new Array(edges.length).fill(false);
+    const loops = [];
+    for (let i = 0; i < edges.length; i++) {
+      if (used[i]) continue;
+      const loop = [];
+      let cur = i;
+      while (!used[cur]) {
+        used[cur] = true;
+        loop.push(edges[cur][0]);
+        const options = (startMap.get(key(edges[cur][1])) || []).filter(idx => !used[idx]);
+        if (!options.length) break;
+        cur = options[0];
+      }
+      if (loop.length >= 3) loops.push(loop);
+    }
+    return loops.map(loop => simplifyRing(loop.map(([cx, cy]) => ({ x: xs[cx], y: ys[cy] }))));
+  }
+  function simplifyRing(ring) { // drops points that sit exactly between their neighbors (collinear runs)
+    const out = [], n = ring.length;
+    for (let i = 0; i < n; i++) {
+      const prev = ring[(i - 1 + n) % n], cur = ring[i], next = ring[(i + 1) % n];
+      const dx1 = cur.x - prev.x, dy1 = cur.y - prev.y, dx2 = next.x - cur.x, dy2 = next.y - cur.y;
+      if (Math.abs(dx1 * dy2 - dy1 * dx2) > 1e-12) out.push(cur);
+    }
+    return out.length >= 3 ? out : ring;
+  }
+  function unionRects(rects) { // exact union for axis-aligned rectangles, via their own edge coordinates as the grid
+    const xs = [...new Set(rects.flatMap(r => [r.x1, r.x2]))].sort((a, b) => a - b);
+    const ys = [...new Set(rects.flatMap(r => [r.y1, r.y2]))].sort((a, b) => a - b);
+    const cols = xs.length - 1, rows = ys.length - 1;
+    if (cols < 1 || rows < 1) return [];
+    const inside = new Uint8Array(cols * rows);
+    for (let cy = 0; cy < rows; cy++) {
+      const my = (ys[cy] + ys[cy + 1]) / 2;
+      for (let cx = 0; cx < cols; cx++) {
+        const mx = (xs[cx] + xs[cx + 1]) / 2;
+        if (rects.some(r => mx > r.x1 && mx < r.x2 && my > r.y1 && my < r.y2)) inside[cy * cols + cx] = 1;
+      }
+    }
+    return traceGrid(inside, cols, rows, xs, ys);
+  }
+  function unionRingsApprox(rings) { // fine-grid rasterize fallback for shapes that aren't plain rectangles
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    rings.forEach(r => r.forEach(p => { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }));
+    const pad = 0.004;
+    minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+    const RES = 500, w = maxX - minX, h = maxY - minY, longer = Math.max(w, h);
+    const cols = Math.max(2, Math.round(RES * w / longer)), rows = Math.max(2, Math.round(RES * h / longer));
+    const xs = Array.from({ length: cols + 1 }, (_, i) => minX + (i / cols) * w);
+    const ys = Array.from({ length: rows + 1 }, (_, i) => minY + (i / rows) * h);
+    const inside = new Uint8Array(cols * rows);
+    for (let cy = 0; cy < rows; cy++) {
+      const my = (ys[cy] + ys[cy + 1]) / 2;
+      for (let cx = 0; cx < cols; cx++) {
+        const mx = (xs[cx] + xs[cx + 1]) / 2;
+        if (rings.some(r => pointInRing(mx, my, r))) inside[cy * cols + cx] = 1;
+      }
+    }
+    return traceGrid(inside, cols, rows, xs, ys);
+  }
+  function unionRings(rings) {
+    rings = rings.filter(r => r && r.length >= 3);
+    if (!rings.length) return [];
+    if (rings.every(ringIsAxisRect)) {
+      const rects = rings.map(r => {
+        const xs = r.map(p => p.x), ys = r.map(p => p.y);
+        return { x1: Math.min(...xs), x2: Math.max(...xs), y1: Math.min(...ys), y2: Math.max(...ys) };
+      });
+      return unionRects(rects);
+    }
+    return unionRingsApprox(rings);
+  }
+
   // Which zone a normalized (x,y) point falls in, if any — the smallest-area match wins when
   // shapes overlap. Not wired into exports yet, but this is what a future "room per device" report
   // would call per placement.
@@ -647,12 +761,17 @@
     const ids = Array.from(selectedZoneIds);
     const target = floor.zones.find(z => z.id === ids[0]);
     if (!target) return;
+    const allRings = target.shapes.slice();
     for (let i = 1; i < ids.length; i++) {
       const src = floor.zones.find(z => z.id === ids[i]);
       if (!src) continue;
-      target.shapes.push(...src.shapes);
+      allRings.push(...src.shapes);
       floor.zones = floor.zones.filter(z => z.id !== src.id);
     }
+    // Real union, not just a bag of each shape's own ring: an overlap between merged shapes, or
+    // two that sit flush with no gap, comes out as one seamless outline with no internal border.
+    const merged = unionRings(allRings);
+    target.shapes = merged.length ? merged : allRings;
     selectedZoneIds = new Set([target.id]);
     renderZones(); renderZonesPanel(); scheduleDraftSave();
     toast(`تم الدمج ضمن "${target.name}"`);
