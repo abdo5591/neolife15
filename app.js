@@ -285,6 +285,20 @@
     renderCustomizeBody();
     scheduleCustomizeSave();
   }
+  function renameGroup(group) {
+    const label = (prompt('اسم المجموعة:', group.label_ar || '') || '').trim();
+    if (!label || label === group.label_ar) return;
+    group.label_ar = label;
+    renderCustomizeBody();
+    scheduleCustomizeSave();
+  }
+  function renameSystem(system) {
+    const label = (prompt('اسم البند:', system.label_ar || '') || '').trim();
+    if (!label || label === system.label_ar) return;
+    system.label_ar = label;
+    renderCustomizeBody();
+    scheduleCustomizeSave();
+  }
   function deleteGroup(group) {
     if (!customizeDraft) return;
     const n = (group.systems || []).length;
@@ -313,6 +327,11 @@
       const gWrap = el('div', 'cz-group');
       const titleRow = el('div', 'cz-group-title');
       titleRow.innerHTML = `<span class="label">${escapeHtml(g.label_ar || g.id)}</span>`;
+      const renameGroupBtn = el('button', 'btn-sm ghost');
+      renameGroupBtn.title = 'إعادة تسمية المجموعة';
+      renameGroupBtn.innerHTML = '<i class="fa-solid fa-pen"></i>';
+      renameGroupBtn.addEventListener('click', () => renameGroup(g));
+      titleRow.appendChild(renameGroupBtn);
       const addSysBtn = el('button', 'btn-sm');
       addSysBtn.innerHTML = '<i class="fa-solid fa-plus"></i> بند جديد';
       addSysBtn.addEventListener('click', () => addSystem(g));
@@ -332,6 +351,7 @@
           <div class="cz-card-head">
             ${s.icon ? `<img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">` : `<div class="noimg"><i class="fa-solid fa-image"></i></div>`}
             <div class="name">${escapeHtml(s.label_ar || s.id)}</div>
+            <button class="btn-sm ghost rename-sys" title="إعادة تسمية البند"><i class="fa-solid fa-pen"></i></button>
             <button class="btn-sm danger del-sys" title="حذف البند"><i class="fa-solid fa-trash"></i></button>
           </div>
           <div class="cz-chips"></div>
@@ -339,6 +359,7 @@
             <input placeholder="ابحث لإضافة منتج (اسم أو كود)…">
             <div class="cz-results hidden"></div>
           </div>`;
+        card.querySelector('.rename-sys').addEventListener('click', () => renameSystem(s));
         card.querySelector('.del-sys').addEventListener('click', () => deleteSystem(g, s));
         const chipsWrap = card.querySelector('.cz-chips');
         const renderChips = () => {

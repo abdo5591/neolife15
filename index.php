@@ -252,7 +252,9 @@
   .btn-sm:hover{background:#1d4ed8}
   .btn-sm.danger{background:#fef2f2;color:var(--danger);border:1px solid #fecaca}
   .btn-sm.danger:hover{background:#fee2e2}
-  .cz-card-head .del-sys{padding:8px 11px}
+  .btn-sm.ghost{background:#f1f5f9;color:var(--ink-2);border:1px solid var(--border)}
+  .btn-sm.ghost:hover{background:#e2e8f0;color:var(--ink)}
+  .cz-card-head .rename-sys,.cz-card-head .del-sys{padding:8px 11px}
   .cz-addwrap{position:relative}
   .cz-addwrap input{width:100%;padding:9px 11px;border:1px solid var(--border);border-radius:8px;font-size:14px}
   .cz-results{position:absolute;z-index:5;left:0;right:0;top:100%;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:260px;overflow-y:auto;margin-top:4px}
