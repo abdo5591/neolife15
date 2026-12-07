@@ -1133,15 +1133,45 @@
     allBtn.onclick = () => { legendActiveTab = 'all'; renderLegendTabs(); renderLegendBody(); };
     bar.appendChild(allBtn);
   }
+  // Groups a floor's placements by (code, room/zone), using the already-existing zoneForPoint()
+  // lookup — a placement that doesn't land inside any drawn zone gets '' (shown as "-").
+  function aggregateFloorByZoneRows(floor) {
+    const totals = {}; // `${code}||${zoneName}` -> {code, zoneName, qty}
+    floor.placements.forEach(p => {
+      const z = zoneForPoint(floor, p.x, p.y);
+      const zoneName = z ? z.name : '';
+      const key = p.code + '||' + zoneName;
+      if (!totals[key]) totals[key] = { code: p.code, zoneName, qty: 0 };
+      totals[key].qty += p.qty;
+    });
+    return Object.values(totals);
+  }
+  // Per-floor tab: location is just the room name ("-" if none) — the floor is already the
+  // section/tab. Combined "All Floors" tab: location spells out the floor too, since rows from
+  // different floors are mixed together there.
   function legendRowsFor(tabId) {
-    const totals = tabId === 'all' ? aggregateAllFloors() : aggregateFloor(floors.find(f => f.id === tabId));
-    return Object.entries(totals).map(([code, qty]) => ({ code, qty, c: catalogByCode[code] })).sort((a, b) => (a.c?.name || a.code).localeCompare(b.c?.name || b.code));
+    const rows = [];
+    if (tabId === 'all') {
+      floors.forEach(f => {
+        aggregateFloorByZoneRows(f).forEach(r => {
+          rows.push({ code: r.code, qty: r.qty, location: `${f.name} — ${r.zoneName || '-'}`, c: catalogByCode[r.code] });
+        });
+      });
+    } else {
+      const floor = floors.find(f => f.id === tabId);
+      if (floor) {
+        aggregateFloorByZoneRows(floor).forEach(r => {
+          rows.push({ code: r.code, qty: r.qty, location: r.zoneName || '-', c: catalogByCode[r.code] });
+        });
+      }
+    }
+    return rows.sort((a, b) => (a.c?.name || a.code).localeCompare(b.c?.name || b.code) || a.location.localeCompare(b.location));
   }
   function renderLegendBody() {
     const rows = legendRowsFor(legendActiveTab);
     const body = $('#legendBody');
     if (!rows.length) { body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--ink-2)">No devices placed yet.</div>'; return; }
-    let html = '<table class="legend"><thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th></tr></thead><tbody>';
+    let html = '<table class="legend"><thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead><tbody>';
     rows.forEach(r => {
       const name = r.c ? r.c.name : r.code;
       const type = classify(name);
@@ -1151,6 +1181,7 @@
         <td>${escapeHtml(name)}</td>
         <td>${escapeHtml(r.code)}</td>
         <td><b>${r.qty}</b></td>
+        <td>${escapeHtml(r.location)}</td>
       </tr>`;
     });
     html += '</tbody></table>';
@@ -1161,7 +1192,7 @@
     const label = tabId === 'all' ? 'All Floors (combined)' : (floors.find(f => f.id === tabId)?.name || tabId);
     let out = `${$('#projectName').value || 'Project'} — ${label}\n`;
     out += '='.repeat(out.length) + '\n';
-    rows.forEach(r => { out += `${(r.c ? r.c.name : r.code).padEnd(55)}  ${r.code.padEnd(22)}  qty ${r.qty}\n`; });
+    rows.forEach(r => { out += `${(r.c ? r.c.name : r.code).padEnd(55)}  ${r.code.padEnd(22)}  qty ${String(r.qty).padEnd(5)}  ${r.location}\n`; });
     return out;
   }
   function legendAsHtml() {
@@ -1176,9 +1207,9 @@
       const rows = legendRowsFor(tabId);
       if (!rows.length) return;
       const label = tabId === 'all' ? 'All Floors (combined)' : floors.find(f => f.id === tabId).name;
-      html += `<h2>${escapeHtml(label)}</h2><table><thead><tr><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th></tr></thead><tbody>`;
+      html += `<h2>${escapeHtml(label)}</h2><table><thead><tr><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead><tbody>`;
       rows.forEach(r => {
-        html += `<tr><td>${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td><td>${escapeHtml(r.c ? r.c.name : r.code)}</td><td>${escapeHtml(r.code)}</td><td>${r.qty}</td></tr>`;
+        html += `<tr><td>${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td><td>${escapeHtml(r.c ? r.c.name : r.code)}</td><td>${escapeHtml(r.code)}</td><td>${r.qty}</td><td>${escapeHtml(r.location)}</td></tr>`;
       });
       html += '</tbody></table>';
     });
@@ -1187,9 +1218,12 @@
   }
 
   // ---------- CSV ----------
+  // Tab-separated (not comma) so pasting this straight into Excel/Sheets drops each value into
+  // its own cell — exactly like copying two columns out of a spreadsheet — rather than landing as
+  // one comma-joined string in a single cell.
   function csvText() {
     const totals = aggregateAllFloors();
-    return Object.entries(totals).map(([code, qty]) => `${code},${qty}`).join('\n');
+    return Object.entries(totals).map(([code, qty]) => `${code}\t${qty}`).join('\n');
   }
   function openCsv() {
     $('#csvOut').value = csvText();
@@ -1401,6 +1435,17 @@
       const filename = ($('#projectName').value || 'project').replace(/[^\w\- ]+/g, '').trim() + '-legend.html';
       const ok = await downloadBlob(filename, new Blob([html], { type: 'text/html' }));
       toast(ok ? 'Legend downloaded' : 'Download was not completed');
+    });
+    $('#btnPrintLegendPdf').addEventListener('click', () => {
+      // No PDF library needed: open the same legend report in a fresh tab and let the browser's
+      // own "Print" -> "Save as PDF" do the actual PDF generation — this also gets Arabic text and
+      // the device photos right for free, which a client-side PDF library often doesn't.
+      const w = window.open('', '_blank');
+      if (!w) { toast('المتصفح منع فتح نافذة جديدة — فعّل النوافذ المنبثقة لهذا الموقع وحاول مرة أخرى'); return; }
+      w.document.open();
+      w.document.write(legendAsHtml());
+      w.document.close();
+      w.addEventListener('load', () => setTimeout(() => w.print(), 300));
     });
 
     $('#btnExportCsv').addEventListener('click', openCsv);
