@@ -234,11 +234,53 @@
   function openCustomize() {
     customizeDraft = JSON.parse(JSON.stringify(systemsData || { groups: [] }));
     renderCustomizeBody();
+    setSaveStatus('');
     $('#customizeOverlay').classList.remove('hidden');
   }
-  function closeCustomize() {
+  // Every add/remove is auto-saved (debounced) as it happens — see scheduleCustomizeSave() — so
+  // closing the panel any way (X, "إغلاق", clicking outside) only needs to flush whatever hasn't
+  // been saved yet, never discard it. That's what fixes someone adding a bunch of products across
+  // several cards and clicking away before ever pressing the "save" button.
+  async function closeCustomize() {
+    clearTimeout(customizeSaveTimer);
+    if (customizeDraft) { try { await saveCustomize(true); } catch (e) {} }
     customizeDraft = null;
     $('#customizeOverlay').classList.add('hidden');
+  }
+  let customizeSaveTimer = null;
+  function scheduleCustomizeSave() {
+    clearTimeout(customizeSaveTimer);
+    setSaveStatus('pending');
+    customizeSaveTimer = setTimeout(() => saveCustomize(true), 700);
+  }
+  function setSaveStatus(state) {
+    const el2 = $('#customizeSaveStatus');
+    if (!el2) return;
+    el2.className = 'savestatus' + (state ? ' ' + state : '');
+    el2.innerHTML = state === 'pending' ? '<i class="fa-solid fa-circle-notch fa-spin"></i> جارِ التحضير للحفظ...'
+      : state === 'saving' ? '<i class="fa-solid fa-circle-notch"></i> جارِ الحفظ...'
+      : state === 'saved' ? '<i class="fa-solid fa-check"></i> تم الحفظ'
+      : state === 'error' ? '<i class="fa-solid fa-triangle-exclamation"></i> تعذر الحفظ — سيُعاد المحاولة'
+      : '';
+  }
+  function addGroup() {
+    if (!customizeDraft) return;
+    const label = (prompt('اسم المجموعة الجديدة:') || '').trim();
+    if (!label) return;
+    const id = 'grp_' + Date.now().toString(36);
+    customizeDraft.groups = customizeDraft.groups || [];
+    customizeDraft.groups.push({ id, label_ar: label, systems: [] });
+    renderCustomizeBody();
+    scheduleCustomizeSave();
+  }
+  function addSystem(group) {
+    const label = (prompt('اسم البند الجديد (مثال: Smart Lock):') || '').trim();
+    if (!label) return;
+    const id = 'sys_' + Date.now().toString(36);
+    group.systems = group.systems || [];
+    group.systems.push({ id, label_ar: label, icon: '', codes: [] });
+    renderCustomizeBody();
+    scheduleCustomizeSave();
   }
 
   function renderCustomizeBody() {
@@ -247,12 +289,18 @@
     const groups = (customizeDraft && customizeDraft.groups) || [];
     groups.forEach(g => {
       const gWrap = el('div', 'cz-group');
-      gWrap.appendChild(el('div', 'cz-group-title', escapeHtml(g.label_ar || g.id)));
+      const titleRow = el('div', 'cz-group-title');
+      titleRow.innerHTML = `<span class="label">${escapeHtml(g.label_ar || g.id)}</span>`;
+      const addSysBtn = el('button', 'btn-sm');
+      addSysBtn.innerHTML = '<i class="fa-solid fa-plus"></i> بند جديد';
+      addSysBtn.addEventListener('click', () => addSystem(g));
+      titleRow.appendChild(addSysBtn);
+      gWrap.appendChild(titleRow);
       (g.systems || []).forEach(s => {
         const card = el('div', 'cz-card');
         card.innerHTML = `
           <div class="cz-card-head">
-            <img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">
+            ${s.icon ? `<img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">` : `<div class="noimg"><i class="fa-solid fa-image"></i></div>`}
             <div class="name">${escapeHtml(s.label_ar || s.id)}</div>
           </div>
           <div class="cz-chips"></div>
@@ -270,10 +318,11 @@
           s.codes.forEach(code => {
             const c = catalogByCode[code];
             const chip = el('span', 'cz-chip');
-            chip.innerHTML = `${escapeHtml(c ? c.name : code)} <button><i class="fa-solid fa-xmark"></i></button>`;
+            chip.innerHTML = `${imgTag(c ? c.image : null)}<span>${escapeHtml(c ? c.name : code)}</span><button><i class="fa-solid fa-xmark"></i></button>`;
             chip.querySelector('button').addEventListener('click', () => {
               s.codes = s.codes.filter(x => x !== code);
               renderChips();
+              scheduleCustomizeSave();
             });
             chipsWrap.appendChild(chip);
           });
@@ -305,6 +354,7 @@
                 input.value = '';
                 results.classList.add('hidden'); results.innerHTML = '';
                 renderChips();
+                scheduleCustomizeSave();
               });
               results.appendChild(item);
             });
@@ -318,7 +368,9 @@
     });
   }
 
-  async function saveCustomize() {
+  async function saveCustomize(silent) {
+    if (!customizeDraft) return;
+    setSaveStatus('saving');
     try {
       const res = await fetch('save_systems.php', {
         method: 'POST',
@@ -328,12 +380,13 @@
       if (!res.ok) throw new Error('bad status');
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'unknown error');
-      systemsData = customizeDraft;
-      closeCustomize();
+      systemsData = JSON.parse(JSON.stringify(customizeDraft));
       renderSidebar();
-      toast('تم حفظ التحديث');
+      setSaveStatus('saved');
+      if (!silent) toast('تم حفظ التحديث');
     } catch (e) {
-      toast('تعذر حفظ التحديث — تأكد من رفع save_systems.php على السيرفر');
+      setSaveStatus('error');
+      if (!silent) toast('تعذر حفظ التحديث — تأكد من رفع save_systems.php على السيرفر');
     }
   }
 
@@ -1472,6 +1525,21 @@
     applyProjectPayload(payload);
     toast('Project loaded');
   }
+  function startNewProject() {
+    if (floors.length && !confirm('بدء مشروع جديد سيفرغ الشاشة الحالية. إن لم تكن قد حفظت عملك على السيرفر، سيُفقد. متابعة؟')) return;
+    sources = {}; floors = []; srcCounter = 0; floorCounter = 0; currentFloorId = null;
+    currentServerProjectId = null;
+    selectedZoneIds = new Set(); selectedMarkerId = null;
+    closeLegendPanel();
+    $('#projectName').value = 'Untitled Project';
+    renderFloorTabs();
+    $('#emptyState').classList.remove('hidden');
+    $('#viewport').classList.add('hidden');
+    $('#zoomCtrl').classList.add('hidden');
+    renderFloorStats();
+    scheduleDraftSave();
+    toast('تم إنشاء مشروع جديد');
+  }
 
   // ---------- server-side project storage ("الملفات السابقة") ----------
   let currentServerProjectId = null;
@@ -1642,7 +1710,8 @@
     $('#closeCustomize').addEventListener('click', closeCustomize);
     $('#btnCloseCustomize2').addEventListener('click', closeCustomize);
     $('#customizeOverlay').addEventListener('click', (e) => { if (e.target.id === 'customizeOverlay') closeCustomize(); });
-    $('#btnSaveCustomize').addEventListener('click', saveCustomize);
+    $('#btnSaveCustomize').addEventListener('click', () => { clearTimeout(customizeSaveTimer); saveCustomize(false); });
+    $('#btnAddGroup').addEventListener('click', addGroup);
 
     if (!pdfAvailable) {
       toast('The PDF engine failed to load from the network — plan upload is unavailable this session');
@@ -1671,6 +1740,7 @@
     $('#fileInputProject').addEventListener('change', (e) => { if (e.target.files[0]) loadProjectFile(e.target.files[0]); e.target.value = ''; });
     $('#projectName').addEventListener('input', scheduleDraftSave);
 
+    $('#btnNewProject').addEventListener('click', startNewProject);
     $('#btnProjectsPanel').addEventListener('click', openProjectsPanel);
     $('#closeProjectsPanel').addEventListener('click', closeProjectsPanel);
     $('#projectsOverlay').addEventListener('click', (e) => { if (e.target.id === 'projectsOverlay') closeProjectsPanel(); });

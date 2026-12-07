@@ -14,7 +14,7 @@ session_set_cookie_params([
 ]);
 session_start();
 
-const AUTH_USERS = ['Waleed', 'Abdulrahman', 'Abed', 'Abdalla'];
+const AUTH_USERS = ['Waleed', 'Abdulrahman', 'Abed', 'Abdalla', 'ola'];
 const AUTH_PASSWORD_HASH = '$2y$10$qm0/qxev7Cy5irUyXH8NE.KElScgDrZEUHz/nOftiaIn3VSP3CN42';
 
 function auth_current_user() {

@@ -163,7 +163,12 @@
   table.legend img,.legend .noimg{width:40px;height:40px;border-radius:7px;object-fit:cover;background:#f1f5f9}
   table.legend .noimg{display:flex;align-items:center;justify-content:center;color:#cbd5e1}
   .symcell{display:flex;align-items:center;justify-content:center}
-  .legend-actions{display:flex;gap:8px;margin-top:14px}
+  .legend-actions{display:flex;gap:8px;margin-top:14px;align-items:center}
+  .savestatus{flex:1;color:var(--ink-2);font-size:12px;display:flex;align-items:center;gap:6px}
+  .savestatus.saving i{animation:spin 1s linear infinite}
+  .savestatus.saved{color:var(--good)}
+  .savestatus.error{color:var(--danger)}
+  @keyframes spin{to{transform:rotate(360deg)}}
 
   #csvOut{width:100%;height:200px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;border:1px solid var(--border);border-radius:8px;padding:10px;resize:vertical}
 
@@ -215,16 +220,23 @@
   .sysempty{font-size:11.5px;color:var(--ink-2);padding:6px 10px}
 
   /* ---- Customize modal ---- */
-  .cz-group{margin-bottom:18px}
-  .cz-group-title{font-weight:700;font-size:14px;margin-bottom:8px;color:var(--ink)}
-  .cz-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .cz-group{margin-bottom:18px;border:1px solid var(--border);border-radius:12px;padding:14px}
+  .cz-group-title{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .cz-group-title .label{font-weight:700;font-size:14px;color:var(--ink);flex:1}
+  .cz-card{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--panel-2)}
   .cz-card-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-  .cz-card-head img,.cz-card-head .noimg{width:32px;height:32px;border-radius:6px;object-fit:contain;background:#f1f5f9}
+  .cz-card-head img,.cz-card-head .noimg{width:32px;height:32px;border-radius:6px;object-fit:contain;background:#fff}
   .cz-card-head .name{font-weight:600;font-size:13px}
   .cz-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
-  .cz-chip{display:flex;align-items:center;gap:6px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:4px 6px 4px 10px;font-size:11.5px}
-  .cz-chip button{background:transparent;border:none;color:var(--ink-2);width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center}
+  .cz-chip{display:flex;align-items:center;gap:7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:3px 6px 3px 3px;font-size:11.5px}
+  .cz-chip img,.cz-chip .noimg{width:22px;height:22px;border-radius:999px;object-fit:cover;background:#fff;flex:0 0 auto}
+  .cz-chip .noimg{display:flex;align-items:center;justify-content:center;color:#93c5fd;font-size:11px}
+  .cz-chip button{background:transparent;border:none;color:var(--ink-2);width:18px;height:18px;border-radius:999px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
   .cz-chip button:hover{background:#dbeafe;color:var(--danger)}
+  .cz-addgroup-row,.cz-addsystem-row{display:flex;gap:8px;align-items:center}
+  .cz-addgroup-row input,.cz-addsystem-row input{flex:1;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:12.5px}
+  .btn-sm{flex:0 0 auto;padding:7px 12px;font-size:12px;border:none;border-radius:7px;background:var(--accent);color:#fff;white-space:nowrap}
+  .btn-sm:hover{background:#1d4ed8}
   .cz-addwrap{position:relative}
   .cz-addwrap input{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font-size:12.5px}
   .cz-results{position:absolute;z-index:5;left:0;right:0;top:100%;background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.12);max-height:220px;overflow-y:auto;margin-top:4px}
@@ -293,6 +305,7 @@
   <div class="brand">NEO LIFE <span>Plan&nbsp;Placement</span></div>
   <input id="projectName" placeholder="Project name…" value="Untitled Project">
   <div class="spacer"></div>
+  <button class="topbtn" id="btnNewProject"><i class="fa-solid fa-file-circle-plus"></i> مشروع جديد</button>
   <button class="topbtn" id="btnProjectsPanel"><i class="fa-solid fa-folder-tree"></i> الملفات السابقة</button>
   <button class="topbtn" id="btnLoadProject"><i class="fa-solid fa-folder-open"></i> Load</button>
   <button class="topbtn" id="btnSaveProject"><i class="fa-solid fa-floppy-disk"></i> Save</button>
@@ -480,11 +493,13 @@
   <div class="popup bigmodal" style="width:760px">
     <button class="closeModal" id="closeCustomize"><i class="fa-solid fa-xmark"></i></button>
     <h2>تخصيص الأنظمة</h2>
-    <div class="sub">حدد أي منتجات حقيقية من الكتالوج تتبع كل نظام. الحفظ يظهر لكل من يفتح هذا الرابط.</div>
+    <div class="sub">حدد أي منتجات حقيقية من الكتالوج تتبع كل نظام. يُحفظ كل تغيير تلقائيًا فور إجرائه.</div>
+    <button class="btn ghost" id="btnAddGroup" style="margin-bottom:12px"><i class="fa-solid fa-plus"></i> إضافة مجموعة جديدة</button>
     <div id="customizeBody"></div>
     <div class="legend-actions">
-      <button class="btn ghost" id="btnCloseCustomize2">إلغاء</button>
-      <button class="btn primary" id="btnSaveCustomize"><i class="fa-solid fa-floppy-disk"></i> حفظ التحديث</button>
+      <span id="customizeSaveStatus" class="savestatus"></span>
+      <button class="btn ghost" id="btnCloseCustomize2">إغلاق</button>
+      <button class="btn primary" id="btnSaveCustomize"><i class="fa-solid fa-floppy-disk"></i> حفظ الآن</button>
     </div>
   </div>
 </div>
