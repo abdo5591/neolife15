@@ -41,6 +41,9 @@
   let zoneRectStart = null;      // {x,y} normalized — first corner of an in-progress rectangle
   let zonePolyPoints = null;     // [{x,y}, ...] normalized — points of an in-progress free-form shape
   let selectedZoneIds = new Set();
+  let zoneVertexEdit = null;    // id of the zone currently showing draggable corner/vertex handles (double-click to enter)
+  let vertexDrag = null;        // in-progress drag of a single vertex handle: {zone, ri, pi, startX, startY, startPoint}
+  let zoneShapeDrag = null;     // in-progress plain drag-to-move of a whole zone (no Alt): {zone, startX, startY, startShapes, moved}
 
   // Preset room names with keyboard shortcuts (typed with no modifier key, while the canvas has
   // focus and no text field is active). Two-letter codes (DI, MB, LO) disambiguate from a
@@ -420,6 +423,7 @@
     renderFloorTabs();
     disarmZone(); // in-progress shape draft & keyboard-armed name don't carry across a floor switch
     selectedZoneIds = new Set();
+    zoneVertexEdit = null;
     const floor = currentFloor();
     if (!floor) return;
     const doc = await bytesToPdfDoc(floor.srcId);
@@ -713,7 +717,16 @@
         if (zoneMode) return; // a shape under the cursor while drawing shouldn't block placing the next point
         if (e.altKey) { e.stopPropagation(); startZoneClone(z, e); return; }
         e.stopPropagation();
+        if (zoneVertexEdit && zoneVertexEdit !== z.id) zoneVertexEdit = null; // switching zones exits corner-edit on the old one
         selectZone(z.id, e.shiftKey);
+        // plain drag (no Alt) moves the whole zone; a click with no movement just selects it (see mouseup below)
+        zoneShapeDrag = { zone: z, startX: e.clientX, startY: e.clientY, startShapes: JSON.parse(JSON.stringify(z.shapes)), moved: false };
+      });
+      poly.addEventListener('dblclick', (e) => {
+        if (zoneMode) return;
+        e.stopPropagation();
+        zoneVertexEdit = z.id;
+        renderZones();
       });
       g.appendChild(poly);
     });
@@ -726,6 +739,23 @@
       label.setAttribute('y', c.y * pageNaturalH);
       label.textContent = z.name;
       g.appendChild(label);
+    }
+    // Double-click a zone to show draggable corner/vertex handles for reshaping it (see zoneVertexEdit)
+    if (zoneVertexEdit === z.id) {
+      (z.shapes || []).forEach((ring, ri) => {
+        ring.forEach((p, pi) => {
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          c.setAttribute('class', 'zone-vertex');
+          c.setAttribute('cx', p.x * pageNaturalW);
+          c.setAttribute('cy', p.y * pageNaturalH);
+          c.setAttribute('r', 5);
+          c.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            vertexDrag = { zone: z, ri, pi, startX: e.clientX, startY: e.clientY, startPoint: { x: p.x, y: p.y } };
+          });
+          g.appendChild(c);
+        });
+      });
     }
     return g;
   }
@@ -1221,6 +1251,7 @@
     viewport.addEventListener('mousedown', (e) => {
       if (zoneMode) { handleZoneMouseDown(e); return; }
       if (e.target.closest('.marker') || e.target.closest('.zone-shape')) return;
+      if (zoneVertexEdit) { zoneVertexEdit = null; renderZones(); } // clicking empty space exits corner-edit mode
       dragging = true; movedFar = false;
       dragStart = { x: e.clientX, y: e.clientY, panX, panY };
     });
@@ -1305,6 +1336,40 @@
       }
     });
 
+    // Plain drag (no Alt) on an existing zone moves the whole thing to a new spot
+    window.addEventListener('mousemove', (e) => {
+      if (!zoneShapeDrag) return;
+      const dx = (e.clientX - zoneShapeDrag.startX) / zoom / pageNaturalW;
+      const dy = (e.clientY - zoneShapeDrag.startY) / zoom / pageNaturalH;
+      if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) zoneShapeDrag.moved = true;
+      if (zoneShapeDrag.moved) {
+        zoneShapeDrag.zone.shapes = zoneShapeDrag.startShapes.map(ring => ring.map(p => ({ x: p.x + dx, y: p.y + dy })));
+        renderZones();
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      if (!zoneShapeDrag) return;
+      const moved = zoneShapeDrag.moved;
+      zoneShapeDrag = null;
+      if (moved) scheduleDraftSave();
+    });
+
+    // Drag a corner/vertex handle (double-click a zone first) to reshape it
+    window.addEventListener('mousemove', (e) => {
+      if (!vertexDrag) return;
+      const dx = (e.clientX - vertexDrag.startX) / zoom / pageNaturalW;
+      const dy = (e.clientY - vertexDrag.startY) / zoom / pageNaturalH;
+      vertexDrag.zone.shapes[vertexDrag.ri][vertexDrag.pi] = {
+        x: clamp01(vertexDrag.startPoint.x + dx), y: clamp01(vertexDrag.startPoint.y + dy)
+      };
+      renderZones();
+    });
+    window.addEventListener('mouseup', () => {
+      if (!vertexDrag) return;
+      vertexDrag = null;
+      scheduleDraftSave();
+    });
+
     function overlayOpen() {
       return !$('#popupOverlay').classList.contains('hidden') ||
              !$('#legendOverlay').classList.contains('hidden') ||
@@ -1317,10 +1382,22 @@
 
       if (e.key === 'Escape') {
         shortcutBuf = '';
+        if (zoneVertexEdit) { zoneVertexEdit = null; renderZones(); return; }
         if (zoneMode === 'poly' && zonePolyPoints && zonePolyPoints.length) { cancelZoneDraft(); return; }
         if (zoneMode) { disarmZone(); return; }
         if (armedCode) disarm();
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
+        return;
+      }
+      // Delete/Backspace while a zone is selected (and not typing in a field) removes it immediately
+      if (!typing && !overlayOpen() && (e.key === 'Delete' || e.key === 'Backspace') && selectedZoneIds.size) {
+        e.preventDefault();
+        const floor = currentFloor();
+        if (floor) {
+          const ids = Array.from(selectedZoneIds);
+          if (zoneVertexEdit && ids.includes(zoneVertexEdit)) zoneVertexEdit = null;
+          ids.forEach(id => deleteZone(id));
+        }
         return;
       }
       if (!typing && zoneMode === 'poly' && e.key === 'Enter') { e.preventDefault(); finalizePolygon(); return; }
