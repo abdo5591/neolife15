@@ -364,25 +364,83 @@
     return src.pdfDoc;
   }
 
-  async function addFloorsFromFiles(fileList) {
+  // ---------- PDF page picker (choose which pages of an uploaded PDF become floors) ----------
+  // Shown instead of importing every page automatically. Nothing is added to `floors` (or saved)
+  // until the user confirms; a `sources` entry is registered per file up front (so bytesToPdfDoc
+  // can parse it once and reuse the cached pdfjs doc for every thumbnail), but is torn back out on
+  // cancel or for any file that ends up with zero pages picked.
+  let pdfPickerItems = null; // [{srcId, baseName, numPages, selected: Set<pageNum>}]
+  async function openPdfPicker(fileList) {
     const files = Array.from(fileList);
     if (!files.length) return;
+    $('#pdfPickerOverlay').classList.remove('hidden');
+    $('#pdfPickerBody').innerHTML = '<div class="pdfpicker-loading">جارِ تحميل معاينة الصفحات…</div>';
+    const items = [];
     for (const file of files) {
       const buf = new Uint8Array(await file.arrayBuffer());
       const srcId = 's' + (++srcCounter);
       sources[srcId] = { bytes: buf, pdfDoc: null };
       let doc;
       try { doc = await bytesToPdfDoc(srcId); }
-      catch (e) { toast(`Could not read "${file.name}" as a PDF`); delete sources[srcId]; continue; }
+      catch (e) { toast(`تعذّرت قراءة الملف "${file.name}" كـ PDF`); delete sources[srcId]; continue; }
       const baseName = file.name.replace(/\.pdf$/i, '');
-      if (files.length === 1 && doc.numPages > 1) {
-        for (let p = 1; p <= doc.numPages; p++) {
-          floors.push({ id: 'f' + (++floorCounter), name: `${baseName} — Page ${p}`, srcId, pageNum: p, placements: [], zones: [] });
-        }
-      } else {
-        floors.push({ id: 'f' + (++floorCounter), name: baseName, srcId, pageNum: 1, placements: [], zones: [] });
+      items.push({ srcId, baseName, numPages: doc.numPages, selected: new Set(Array.from({ length: doc.numPages }, (_, i) => i + 1)) });
+    }
+    pdfPickerItems = items;
+    if (!items.length) { closePdfPicker(); return; }
+    await renderPdfPickerBody();
+  }
+  async function renderPdfPickerBody() {
+    const body = $('#pdfPickerBody');
+    body.innerHTML = '';
+    for (const item of pdfPickerItems) {
+      const sec = el('div', 'pdfpicker-file');
+      sec.innerHTML = `<div class="fname">${escapeHtml(item.baseName)} (${item.numPages} ${item.numPages === 1 ? 'صفحة' : 'صفحات'})</div>`;
+      const grid = el('div', 'pdfpicker-grid');
+      sec.appendChild(grid);
+      body.appendChild(sec);
+      const doc = await bytesToPdfDoc(item.srcId);
+      for (let p = 1; p <= item.numPages; p++) {
+        const cell = el('div', 'pdfpicker-page' + (item.selected.has(p) ? ' checked' : ''),
+          `<div class="pcheck"><i class="fa-solid fa-check"></i></div><canvas></canvas><div class="pname">صفحة ${p}</div>`);
+        grid.appendChild(cell);
+        cell.addEventListener('click', () => {
+          if (item.selected.has(p)) item.selected.delete(p); else item.selected.add(p);
+          cell.classList.toggle('checked');
+        });
+        doc.getPage(p).then(page => {
+          const vp1 = page.getViewport({ scale: 1 });
+          const scale = 220 / vp1.width; // thumbnail render width; canvas is then CSS-scaled to fit the grid cell
+          const vp = page.getViewport({ scale });
+          const canvas = cell.querySelector('canvas');
+          canvas.width = vp.width; canvas.height = vp.height;
+          return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        }).catch(() => {});
       }
     }
+  }
+  function closePdfPicker() {
+    if (pdfPickerItems) pdfPickerItems.forEach(item => { delete sources[item.srcId]; }); // nothing was confirmed — discard
+    pdfPickerItems = null;
+    $('#pdfPickerOverlay').classList.add('hidden');
+    $('#pdfPickerBody').innerHTML = '';
+  }
+  function confirmPdfPicker() {
+    if (!pdfPickerItems) return;
+    let added = 0;
+    pdfPickerItems.forEach(item => {
+      const pages = Array.from(item.selected).sort((a, b) => a - b);
+      pages.forEach(p => {
+        const name = item.numPages > 1 ? `${item.baseName} — Page ${p}` : item.baseName;
+        floors.push({ id: 'f' + (++floorCounter), name, srcId: item.srcId, pageNum: p, placements: [], zones: [] });
+        added++;
+      });
+      if (!pages.length) delete sources[item.srcId]; // none of this file's pages were picked
+    });
+    pdfPickerItems = null;
+    $('#pdfPickerOverlay').classList.add('hidden');
+    $('#pdfPickerBody').innerHTML = '';
+    if (!added) return;
     renderFloorTabs();
     if (!currentFloorId && floors.length) switchFloor(floors[0].id);
     $('#emptyState').classList.add('hidden');
@@ -1307,7 +1365,21 @@
     }
     $('#btnEmptyUpload').addEventListener('click', () => { if (!pdfAvailable) { toast('PDF engine unavailable — try reloading the page'); return; } $('#fileInputFloor').click(); });
     $('#addFloorTab').addEventListener('click', () => { if (!pdfAvailable) { toast('PDF engine unavailable — try reloading the page'); return; } $('#fileInputFloor').click(); });
-    $('#fileInputFloor').addEventListener('change', (e) => { addFloorsFromFiles(e.target.files); e.target.value = ''; });
+    $('#fileInputFloor').addEventListener('change', (e) => { openPdfPicker(e.target.files); e.target.value = ''; });
+    $('#closePdfPicker').addEventListener('click', closePdfPicker);
+    $('#pdfPickerCancel').addEventListener('click', closePdfPicker);
+    $('#pdfPickerOverlay').addEventListener('click', (e) => { if (e.target.id === 'pdfPickerOverlay') closePdfPicker(); });
+    $('#pdfPickerConfirm').addEventListener('click', confirmPdfPicker);
+    $('#pdfPickerAll').addEventListener('click', () => {
+      if (!pdfPickerItems) return;
+      pdfPickerItems.forEach(item => { for (let p = 1; p <= item.numPages; p++) item.selected.add(p); });
+      renderPdfPickerBody();
+    });
+    $('#pdfPickerNone').addEventListener('click', () => {
+      if (!pdfPickerItems) return;
+      pdfPickerItems.forEach(item => item.selected.clear());
+      renderPdfPickerBody();
+    });
 
     $('#btnSaveProject').addEventListener('click', saveProject);
     $('#btnLoadProject').addEventListener('click', () => $('#fileInputProject').click());
@@ -1493,7 +1565,8 @@
       return !$('#popupOverlay').classList.contains('hidden') ||
              !$('#legendOverlay').classList.contains('hidden') ||
              !$('#csvOverlay').classList.contains('hidden') ||
-             !$('#customizeOverlay').classList.contains('hidden');
+             !$('#customizeOverlay').classList.contains('hidden') ||
+             !$('#pdfPickerOverlay').classList.contains('hidden');
     }
     document.addEventListener('keydown', (e) => {
       const active = document.activeElement;
@@ -1506,6 +1579,7 @@
         if (zoneMode) { disarmZone(); return; }
         if (armedCode) disarm();
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
+        else if (!$('#pdfPickerOverlay').classList.contains('hidden')) closePdfPicker();
         return;
       }
       // Delete/Backspace while a zone is selected (and not typing in a field) removes it immediately
