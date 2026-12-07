@@ -7280,5 +7280,16 @@
   "category": "NEO LIFE SMART",
   "status": "0",
   "image": "ZVITR70X6.jpg"
+ },
+ {
+  "code": "SL30",
+  "name": "ZIGBEE SMART LOCK-SL30 (WiFi) V1.00",
+  "description_en": "Aluminum alloy material\nMultiple unlocking methods, supports remote unlocking via APP\nUnlock event reporting\nTemporary passwords\nMultiple failed attempt alarms\nLow battery alarm\n30-digit fake password\nWARRANTY: 2 YEARS",
+  "description_ar": "قفل ذكي واي فاي من الألمنيوم بطرق فتح متعددة وفتح عن بعد من التطبيق، كلمات مرور مؤقتة وسجل الفتح. ضمان سنتين.",
+  "price": "50",
+  "brand": "",
+  "category": "NEO LIFE SMART",
+  "status": "0",
+  "image": "SL30.jpg"
  }
 ]
