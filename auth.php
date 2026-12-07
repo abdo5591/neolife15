@@ -23,11 +23,21 @@ function auth_current_user() {
 }
 
 function auth_attempt($username, $password) {
-    if (!in_array($username, AUTH_USERS, true)) return false;
+    // Case/whitespace-insensitive username match: the login form is now a
+    // plain text field (no dropdown), so a user typing "abdalla" or "OLA"
+    // should still get in — only the password actually needs to be exact.
+    // The canonical (correctly-cased) name is what gets stored in the
+    // session, so "updated_by" etc. stay consistent either way.
+    $username = trim((string)$username);
+    $canonical = null;
+    foreach (AUTH_USERS as $u) {
+        if (strcasecmp($u, $username) === 0) { $canonical = $u; break; }
+    }
+    if ($canonical === null) return false;
     if (!is_string($password) || $password === '') return false;
     if (!password_verify($password, AUTH_PASSWORD_HASH)) return false;
     session_regenerate_id(true);
-    $_SESSION['user'] = $username;
+    $_SESSION['user'] = $canonical;
     return true;
 }
 
