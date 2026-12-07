@@ -266,6 +266,32 @@
       : state === 'error' ? '<i class="fa-solid fa-triangle-exclamation"></i> تعذر الحفظ — سيُعاد المحاولة'
       : '';
   }
+  // Downscale+compress an uploaded photo to a small square JPEG data URL (fits on a white
+  // background, contain-style) so a system's custom header icon doesn't bloat systems.json —
+  // a phone photo can be several MB; this keeps each icon to a few KB regardless of source size.
+  function resizeImageToDataUrl(file, size) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(reader.error || new Error('read failed'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('bad image'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+          const scale = Math.min(size / img.width, size / img.height, 1);
+          const w = img.width * scale, h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.85));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
   function addGroup() {
     if (!customizeDraft) return;
     const label = (prompt('اسم المجموعة الجديدة:') || '').trim();
@@ -349,7 +375,11 @@
         const card = el('div', 'cz-card');
         card.innerHTML = `
           <div class="cz-card-head">
-            ${s.icon ? `<img src="${s.icon}" onerror="this.outerHTML='<div class=&quot;noimg&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">` : `<div class="noimg"><i class="fa-solid fa-image"></i></div>`}
+            <div class="cz-icon-wrap">
+              ${s.icon ? `<img src="${s.icon}" class="cz-sys-icon" onerror="this.outerHTML='<div class=&quot;noimg cz-sys-icon&quot;><i class=&quot;fa-solid fa-image&quot;></i></div>'">` : `<div class="noimg cz-sys-icon"><i class="fa-solid fa-image"></i></div>`}
+              <button class="icon-upload-btn" title="رفع صورة للبند"><i class="fa-solid fa-camera"></i></button>
+              <input type="file" accept="image/*" class="icon-file-input" hidden>
+            </div>
             <div class="name">${escapeHtml(s.label_ar || s.id)}</div>
             <button class="btn-sm ghost rename-sys" title="إعادة تسمية البند"><i class="fa-solid fa-pen"></i></button>
             <button class="btn-sm danger del-sys" title="حذف البند"><i class="fa-solid fa-trash"></i></button>
@@ -361,6 +391,21 @@
           </div>`;
         card.querySelector('.rename-sys').addEventListener('click', () => renameSystem(s));
         card.querySelector('.del-sys').addEventListener('click', () => deleteSystem(g, s));
+        const iconFileInput = card.querySelector('.icon-file-input');
+        card.querySelector('.icon-upload-btn').addEventListener('click', () => iconFileInput.click());
+        iconFileInput.addEventListener('change', async () => {
+          const file = iconFileInput.files && iconFileInput.files[0];
+          iconFileInput.value = '';
+          if (!file) return;
+          if (!file.type.startsWith('image/')) { toast('اختر ملف صورة'); return; }
+          try {
+            s.icon = await resizeImageToDataUrl(file, 160);
+            renderCustomizeBody();
+            scheduleCustomizeSave();
+          } catch (e) {
+            toast('تعذرت معالجة الصورة');
+          }
+        });
         const chipsWrap = card.querySelector('.cz-chips');
         const renderChips = () => {
           chipsWrap.innerHTML = '';
