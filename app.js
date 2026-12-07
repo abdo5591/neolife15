@@ -30,10 +30,36 @@
   let customizeDraft = null;         // working copy of systemsData while the Customize modal is open
   let markerDrag = null;             // in-progress drag of a placed marker: {floor, placement, startX, startY, startPx, startPy, moved, g}
 
+  // ---------- zones (rooms/spaces — for assigning placed devices to a room later) ----------
+  // floor.zones: [{ id, name, shapes: [ [{x,y},...], ... ] }]  (shapes: normally one ring; more than
+  // one after a merge — e.g. an L-shaped room made of two rectangles kept under one name)
+  let sidebarMode = 'devices';  // 'devices' | 'zones'
+  let zonesVisible = true;
+  let zoneCounter = 0;
+  let zoneMode = null;           // null | 'rect' | 'poly' — which tool is armed
+  let zoneArmedName = null;      // name that will be given to the next shape drawn
+  let zoneRectStart = null;      // {x,y} normalized — first corner of an in-progress rectangle
+  let zonePolyPoints = null;     // [{x,y}, ...] normalized — points of an in-progress free-form shape
+  let selectedZoneIds = new Set();
+
+  // Preset room names with keyboard shortcuts (typed with no modifier key, while the canvas has
+  // focus and no text field is active). Two-letter codes (DI, MB, LO) disambiguate from a
+  // single-letter code that shares the same first letter (D/Dress vs DI/Dining, M/Majlis vs
+  // MB/Master Bed, L/LIVING vs LO/LOBBY) — see armZoneByShortcut().
+  const ZONE_PRESETS = [
+    { name: 'Entrance', code: 'E' }, { name: 'Hall', code: 'H' }, { name: 'Dining', code: 'DI' },
+    { name: 'Majlis', code: 'M' }, { name: 'Guest Room', code: 'G' }, { name: 'KITCHEN', code: 'K' },
+    { name: 'Stairs', code: 'S' }, { name: 'Master Bed', code: 'MB' }, { name: 'Dress', code: 'D' },
+    { name: 'TOILET', code: 'T' }, { name: 'Bedroom', code: 'B' }, { name: 'OFFICE', code: 'O' },
+    { name: 'LIVING', code: 'L' }, { name: 'WASH', code: 'W' }, { name: 'CORRIDOR', code: 'C' },
+    { name: 'LOBBY', code: 'LO' },
+  ];
+
   const $ = (sel) => document.querySelector(sel);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = (n) => 'OMR ' + Number(n || 0).toFixed(3);
+  const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
 
   function toast(msg) {
     const t = el('div', 'toast', escapeHtml(msg));
@@ -348,10 +374,10 @@
       const baseName = file.name.replace(/\.pdf$/i, '');
       if (files.length === 1 && doc.numPages > 1) {
         for (let p = 1; p <= doc.numPages; p++) {
-          floors.push({ id: 'f' + (++floorCounter), name: `${baseName} — Page ${p}`, srcId, pageNum: p, placements: [] });
+          floors.push({ id: 'f' + (++floorCounter), name: `${baseName} — Page ${p}`, srcId, pageNum: p, placements: [], zones: [] });
         }
       } else {
-        floors.push({ id: 'f' + (++floorCounter), name: baseName, srcId, pageNum: 1, placements: [] });
+        floors.push({ id: 'f' + (++floorCounter), name: baseName, srcId, pageNum: 1, placements: [], zones: [] });
       }
     }
     renderFloorTabs();
@@ -392,6 +418,8 @@
   async function switchFloor(id) {
     currentFloorId = id;
     renderFloorTabs();
+    disarmZone(); // in-progress shape draft & keyboard-armed name don't carry across a floor switch
+    selectedZoneIds = new Set();
     const floor = currentFloor();
     if (!floor) return;
     const doc = await bytesToPdfDoc(floor.srcId);
@@ -412,8 +440,13 @@
     svg.setAttribute('viewBox', `0 0 ${pageNaturalW} ${pageNaturalH}`);
     svg.setAttribute('width', pageNaturalW);
     svg.setAttribute('height', pageNaturalH);
+    const zsvg = $('#zonesSvg');
+    zsvg.setAttribute('viewBox', `0 0 ${pageNaturalW} ${pageNaturalH}`);
+    zsvg.setAttribute('width', pageNaturalW);
+    zsvg.setAttribute('height', pageNaturalH);
 
     fitToContainer();
+    renderZones();
     renderMarkers();
     renderFloorStats();
   }
@@ -453,6 +486,14 @@
   function applyTransform() {
     $('#canvasWrap').style.transform = `translate(${panX}px,${panY}px) scale(${zoom})`;
   }
+  // screen (clientX/Y) -> normalized (0-1) page coordinates, shared by device placement and zone drawing
+  function pageCoordsFromEvent(e) {
+    const wrapRect = $('#canvasWrap').getBoundingClientRect();
+    const localX = (e.clientX - wrapRect.left) / zoom;
+    const localY = (e.clientY - wrapRect.top) / zoom;
+    const inBounds = pageNaturalW > 0 && pageNaturalH > 0 && localX >= 0 && localY >= 0 && localX <= pageNaturalW && localY <= pageNaturalH;
+    return { x: pageNaturalW ? localX / pageNaturalW : 0, y: pageNaturalH ? localY / pageNaturalH : 0, inBounds };
+  }
 
   // ---------- markers ----------
   function renderMarkers() {
@@ -485,6 +526,7 @@
         hideMarkerTooltip();
       });
       g.addEventListener('mousedown', (e) => {
+        if (zoneMode) return; // let it fall through to placing the next zone point instead
         e.stopPropagation();
         e.preventDefault();
         clearTimeout(hoverTimer);
@@ -518,6 +560,285 @@
     tip.style.top = Math.max(4, y) + 'px';
   }
   function hideMarkerTooltip() { $('#markerTooltip').classList.add('hidden'); }
+
+  // ---------- zones (rooms/spaces) ----------
+  function polygonArea(ring) { // shoelace formula; works fine in normalized 0-1 units since we only compare areas, never need real units
+    let a = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const p1 = ring[i], p2 = ring[(i + 1) % ring.length];
+      a += p1.x * p2.y - p2.x * p1.y;
+    }
+    return Math.abs(a) / 2;
+  }
+  function pointInRing(px, py, ring) { // standard ray-casting point-in-polygon test
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const xi = ring[i].x, yi = ring[i].y, xj = ring[j].x, yj = ring[j].y;
+      const intersect = ((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+  function zoneCentroid(ring) {
+    let sx = 0, sy = 0;
+    ring.forEach(p => { sx += p.x; sy += p.y; });
+    return { x: sx / ring.length, y: sy / ring.length };
+  }
+  function rectCorners(a, b) {
+    const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x);
+    const y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+    return [{ x: x1, y: y1 }, { x: x2, y: y1 }, { x: x2, y: y2 }, { x: x1, y: y2 }];
+  }
+  // Which zone a normalized (x,y) point falls in, if any — the smallest-area match wins when
+  // shapes overlap. Not wired into exports yet, but this is what a future "room per device" report
+  // would call per placement.
+  function zoneForPoint(floor, x, y) {
+    let best = null, bestArea = Infinity;
+    (floor.zones || []).forEach(z => {
+      (z.shapes || []).forEach(ring => {
+        if (ring.length >= 3 && pointInRing(x, y, ring)) {
+          const a = polygonArea(ring);
+          if (a < bestArea) { bestArea = a; best = z; }
+        }
+      });
+    });
+    return best;
+  }
+  // "Bedroom" -> "Bedroom" if free, else "Bedroom 2", "Bedroom 3"... — computed fresh from this
+  // floor's current zones each time, so deleting a numbered zone frees its number back up.
+  function nextZoneName(floor, base) {
+    const existing = (floor.zones || []).map(z => z.name);
+    if (!existing.includes(base)) return base;
+    let n = 2;
+    while (existing.includes(`${base} ${n}`)) n++;
+    return `${base} ${n}`;
+  }
+  function addZone(floor, name, points) {
+    floor.zones = floor.zones || [];
+    const zone = { id: 'z' + (++zoneCounter), name: nextZoneName(floor, name || 'Zone'), shapes: [points] };
+    floor.zones.push(zone);
+    selectedZoneIds = new Set([zone.id]);
+    renderZones(); renderZonesPanel(); scheduleDraftSave();
+    return zone;
+  }
+  function deleteZone(id) {
+    const floor = currentFloor(); if (!floor) return;
+    floor.zones = (floor.zones || []).filter(z => z.id !== id);
+    selectedZoneIds.delete(id);
+    renderZones(); renderZonesPanel(); scheduleDraftSave();
+  }
+  function renameZone(id, name) {
+    const floor = currentFloor(); if (!floor) return;
+    const z = (floor.zones || []).find(z => z.id === id);
+    if (z && name && name.trim() && name.trim() !== z.name) { z.name = name.trim(); renderZones(); scheduleDraftSave(); }
+  }
+  function selectZone(id, additive) {
+    if (!additive) selectedZoneIds = new Set([id]);
+    else { if (selectedZoneIds.has(id)) selectedZoneIds.delete(id); else selectedZoneIds.add(id); }
+    renderZones(); renderZonesPanel();
+  }
+  function mergeSelectedZones() {
+    const floor = currentFloor();
+    if (!floor || selectedZoneIds.size < 2) return;
+    const ids = Array.from(selectedZoneIds);
+    const target = floor.zones.find(z => z.id === ids[0]);
+    if (!target) return;
+    for (let i = 1; i < ids.length; i++) {
+      const src = floor.zones.find(z => z.id === ids[i]);
+      if (!src) continue;
+      target.shapes.push(...src.shapes);
+      floor.zones = floor.zones.filter(z => z.id !== src.id);
+    }
+    selectedZoneIds = new Set([target.id]);
+    renderZones(); renderZonesPanel(); scheduleDraftSave();
+    toast(`تم الدمج ضمن "${target.name}"`);
+  }
+
+  function armZoneTool(tool, name) {
+    if (!currentFloor()) { toast('ارفعي مخطط أولاً'); return; }
+    cancelZoneDraft();
+    zoneMode = tool;
+    zoneArmedName = name || null;
+    $('#viewport').classList.add('zonedrawing');
+    sidebarMode = 'zones';
+    updateSidebarTabs();
+  }
+  function disarmZone() {
+    cancelZoneDraft();
+    zoneMode = null;
+    zoneArmedName = null;
+    $('#viewport').classList.remove('zonedrawing');
+    renderZonesPanel();
+  }
+  function cancelZoneDraft() {
+    zoneRectStart = null;
+    zonePolyPoints = null;
+    renderZoneDraftPreview();
+  }
+  function finalizePolygon() {
+    if (zonePolyPoints && zonePolyPoints.length >= 3) addZone(currentFloor(), zoneArmedName, zonePolyPoints);
+    zonePolyPoints = null;
+    renderZoneDraftPreview();
+  }
+
+  // Typeahead keyboard shortcuts for the preset room names (see ZONE_PRESETS). Handles codes that
+  // share a first letter (D=Dress vs DI=Dining) by waiting a short moment to see if a second
+  // letter follows before committing to the shorter exact match.
+  let shortcutBuf = '', shortcutTimer = null;
+  function handleZoneShortcutKey(letter) {
+    clearTimeout(shortcutTimer);
+    shortcutBuf += letter;
+    let candidates = ZONE_PRESETS.filter(p => p.code.startsWith(shortcutBuf));
+    if (!candidates.length) {
+      shortcutBuf = letter;
+      candidates = ZONE_PRESETS.filter(p => p.code.startsWith(shortcutBuf));
+      if (!candidates.length) { shortcutBuf = ''; return; }
+    }
+    const exact = candidates.find(p => p.code === shortcutBuf);
+    const longerExists = candidates.some(p => p.code.length > shortcutBuf.length);
+    if (exact && !longerExists) { armZoneTool('rect', exact.name); shortcutBuf = ''; return; }
+    shortcutTimer = setTimeout(() => {
+      if (exact) armZoneTool('rect', exact.name);
+      shortcutBuf = '';
+    }, 450);
+  }
+
+  function buildZoneGroupEl(z) {
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('class', 'zone-group' + (selectedZoneIds.has(z.id) ? ' selected' : ''));
+    g.dataset.zoneId = z.id;
+    (z.shapes || []).forEach(ring => {
+      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+      poly.setAttribute('class', 'zone-shape');
+      poly.setAttribute('points', ring.map(p => `${p.x * pageNaturalW},${p.y * pageNaturalH}`).join(' '));
+      poly.addEventListener('mousedown', (e) => {
+        if (zoneMode) return; // a shape under the cursor while drawing shouldn't block placing the next point
+        if (e.altKey) { e.stopPropagation(); startZoneClone(z, e); return; }
+        e.stopPropagation();
+        selectZone(z.id, e.shiftKey);
+      });
+      g.appendChild(poly);
+    });
+    const rings = (z.shapes || []).slice().sort((a, b) => polygonArea(b) - polygonArea(a));
+    if (rings[0] && rings[0].length) {
+      const c = zoneCentroid(rings[0]);
+      const label = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      label.setAttribute('class', 'zone-label');
+      label.setAttribute('x', c.x * pageNaturalW);
+      label.setAttribute('y', c.y * pageNaturalH);
+      label.textContent = z.name;
+      g.appendChild(label);
+    }
+    return g;
+  }
+  function renderZones() {
+    const svg = $('#zonesSvg');
+    const floor = currentFloor();
+    if (!floor) { svg.innerHTML = ''; return; }
+    svg.setAttribute('viewBox', `0 0 ${pageNaturalW} ${pageNaturalH}`);
+    svg.innerHTML = '';
+    if (zonesVisible) (floor.zones || []).forEach(z => svg.appendChild(buildZoneGroupEl(z)));
+    const draftG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    draftG.id = 'zoneDraftG';
+    svg.appendChild(draftG);
+  }
+  function renderZoneDraftPreview(cursor) {
+    const g = $('#zoneDraftG');
+    if (!g) return;
+    g.innerHTML = '';
+    if (zoneMode === 'rect' && zoneRectStart && cursor) {
+      const pts = rectCorners(zoneRectStart, cursor).map(p => `${p.x * pageNaturalW},${p.y * pageNaturalH}`).join(' ');
+      g.innerHTML = `<polygon class="zone-draft" points="${pts}"/>`;
+    } else if (zoneMode === 'poly' && zonePolyPoints && zonePolyPoints.length) {
+      const pts = cursor ? [...zonePolyPoints, cursor] : zonePolyPoints;
+      const ptsStr = pts.map(p => `${p.x * pageNaturalW},${p.y * pageNaturalH}`).join(' ');
+      g.innerHTML = `<polyline class="zone-draft" points="${ptsStr}" fill="none"/>` +
+        zonePolyPoints.map(p => `<circle class="zone-draft" cx="${p.x * pageNaturalW}" cy="${p.y * pageNaturalH}" r="4" vector-effect="non-scaling-stroke"/>`).join('');
+    }
+  }
+  function renderZoneClonePreview(shapes) {
+    const g = $('#zoneDraftG');
+    if (!g) return;
+    g.innerHTML = shapes ? shapes.map(ring =>
+      `<polygon class="zone-draft" points="${ring.map(p => `${p.x * pageNaturalW},${p.y * pageNaturalH}`).join(' ')}"/>`
+    ).join('') : '';
+  }
+
+  function handleZoneMouseDown(e) {
+    if (!currentFloor()) return;
+    const pc = pageCoordsFromEvent(e);
+    const x = clamp01(pc.x), y = clamp01(pc.y);
+    if (zoneMode === 'rect') {
+      if (!zoneRectStart) { zoneRectStart = { x, y }; renderZoneDraftPreview({ x, y }); }
+      else {
+        const corners = rectCorners(zoneRectStart, { x, y });
+        zoneRectStart = null;
+        addZone(currentFloor(), zoneArmedName, corners);
+      }
+    } else if (zoneMode === 'poly') {
+      if (!zonePolyPoints) zonePolyPoints = [];
+      if (zonePolyPoints.length >= 3) {
+        const first = zonePolyPoints[0];
+        const screenDistSq = ((x - first.x) * pageNaturalW * zoom) ** 2 + ((y - first.y) * pageNaturalH * zoom) ** 2;
+        if (screenDistSq <= 100) { finalizePolygon(); return; } // clicked back near the start — close the shape
+      }
+      zonePolyPoints.push({ x, y });
+      renderZoneDraftPreview();
+    }
+  }
+
+  // Alt+drag an existing zone shape to duplicate it (for identical/similar rooms) — the clone gets
+  // an auto-numbered name ("Bedroom" -> "Bedroom 2") rather than colliding with the original's.
+  let zoneCloneDrag = null;
+  function startZoneClone(zone, e) {
+    const floor = currentFloor(); if (!floor) return;
+    zoneCloneDrag = {
+      floor, startX: e.clientX, startY: e.clientY,
+      shapes: JSON.parse(JSON.stringify(zone.shapes)),
+      baseName: zone.name.replace(/\s+\d+$/, ''),
+      moved: false,
+    };
+  }
+
+  function updateSidebarTabs() {
+    $('#tabDevices').classList.toggle('active', sidebarMode === 'devices');
+    $('#tabZones').classList.toggle('active', sidebarMode === 'zones');
+    $('#devicePanel').classList.toggle('hidden', sidebarMode !== 'devices');
+    $('#zonesPanel').classList.toggle('hidden', sidebarMode !== 'zones');
+    if (sidebarMode === 'zones') renderZonesPanel();
+  }
+  function renderZonesPanel() {
+    $('#zoneToolRect').classList.toggle('active', zoneMode === 'rect');
+    $('#zoneToolPoly').classList.toggle('active', zoneMode === 'poly');
+    $('#zoneMerge').disabled = selectedZoneIds.size < 2;
+    $('#btnZonesVisible').classList.toggle('off', !zonesVisible);
+
+    const presetsEl = $('#zonePresets');
+    presetsEl.innerHTML = '';
+    ZONE_PRESETS.forEach(p => {
+      const b = el('button', 'zonepreset' + (zoneArmedName === p.name ? ' armed' : ''));
+      b.innerHTML = `${escapeHtml(p.name)} <span class="k">${escapeHtml(p.code)}</span>`;
+      b.addEventListener('click', () => armZoneTool(zoneMode === 'poly' ? 'poly' : 'rect', p.name));
+      presetsEl.appendChild(b);
+    });
+
+    const floor = currentFloor();
+    const listEl = $('#zoneList');
+    listEl.innerHTML = '';
+    const zones = (floor && floor.zones) || [];
+    if (!zones.length) { listEl.innerHTML = '<div id="zoneEmpty">لم تُرسم فراغات بعد في هذا الطابق</div>'; return; }
+    zones.forEach(z => {
+      const row = el('div', 'zonerow' + (selectedZoneIds.has(z.id) ? ' selected' : ''));
+      row.innerHTML = `<span class="dot"></span><span class="zname" contenteditable="true" spellcheck="false">${escapeHtml(z.name)}</span><button class="zdel"><i class="fa-solid fa-xmark"></i></button>`;
+      row.addEventListener('click', (e) => { if (e.target.closest('.zname') || e.target.closest('.zdel')) return; selectZone(z.id, e.shiftKey); });
+      const nameEl = row.querySelector('.zname');
+      nameEl.addEventListener('click', (e) => e.stopPropagation());
+      nameEl.addEventListener('blur', (e) => renameZone(z.id, e.target.textContent));
+      nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+      row.querySelector('.zdel').addEventListener('click', (e) => { e.stopPropagation(); if (confirm(`حذف الفراغ "${z.name}"؟`)) deleteZone(z.id); });
+      listEl.appendChild(row);
+    });
+  }
 
   function renderFloorStats() {
     const floor = currentFloor();
@@ -696,7 +1017,7 @@
       app: 'neolife-plan-placement', version: 1,
       name: $('#projectName').value || 'Untitled Project',
       sources: srcPayload,
-      floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements })),
+      floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })),
     };
     const json = JSON.stringify(payload);
     const filename = (payload.name || 'project').replace(/[^\w\- ]+/g, '').trim() + '.neoplan.json';
@@ -715,6 +1036,7 @@
     floors = (payload.floors || []).map(f => {
       const n = parseInt(f.id.slice(1)); if (n > floorCounter) floorCounter = n;
       (f.placements || []).forEach(p => { if (!p.id) p.id = 'p' + (++placementCounter); });
+      (f.zones || []).forEach(z => { const zn = parseInt((z.id || 'z0').slice(1)); if (zn > zoneCounter) zoneCounter = zn; });
       return f;
     });
     $('#projectName').value = payload.name || 'Untitled Project';
@@ -749,7 +1071,7 @@
       const payload = {
         name: ($('#projectName') && $('#projectName').value) || 'Untitled Project',
         sources: Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.bytes])),
-        floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements })),
+        floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })),
         savedAt: Date.now(),
       };
       await new Promise((resolve, reject) => {
@@ -784,6 +1106,7 @@
     floors = (payload.floors || []).map(f => {
       const n = parseInt(f.id.slice(1)); if (n > floorCounter) floorCounter = n;
       (f.placements || []).forEach(p => { if (!p.id) p.id = 'p' + (++placementCounter); });
+      (f.zones || []).forEach(z => { const zn = parseInt((z.id || 'z0').slice(1)); if (zn > zoneCounter) zoneCounter = zn; });
       return f;
     });
     if ($('#projectName')) $('#projectName').value = payload.name || 'Untitled Project';
@@ -805,6 +1128,13 @@
       catalogMode = catalogMode === 'full' ? 'systems' : 'full';
       renderSidebar();
     });
+
+    $('#tabDevices').addEventListener('click', () => { sidebarMode = 'devices'; updateSidebarTabs(); });
+    $('#tabZones').addEventListener('click', () => { sidebarMode = 'zones'; updateSidebarTabs(); });
+    $('#btnZonesVisible').addEventListener('click', () => { zonesVisible = !zonesVisible; renderZones(); renderZonesPanel(); });
+    $('#zoneToolRect').addEventListener('click', () => { if (zoneMode === 'rect') disarmZone(); else armZoneTool('rect', zoneArmedName); });
+    $('#zoneToolPoly').addEventListener('click', () => { if (zoneMode === 'poly') disarmZone(); else armZoneTool('poly', zoneArmedName); });
+    $('#zoneMerge').addEventListener('click', mergeSelectedZones);
 
     $('#btnCustomize').addEventListener('click', openCustomize);
     $('#closeCustomize').addEventListener('click', closeCustomize);
@@ -878,9 +1208,17 @@
     // click-to-place / drag-to-pan
     let dragging = false, dragStart = null, movedFar = false;
     viewport.addEventListener('mousedown', (e) => {
-      if (e.target.closest('.marker')) return;
+      if (zoneMode) { handleZoneMouseDown(e); return; }
+      if (e.target.closest('.marker') || e.target.closest('.zone-shape')) return;
       dragging = true; movedFar = false;
       dragStart = { x: e.clientX, y: e.clientY, panX, panY };
+    });
+    viewport.addEventListener('mousemove', (e) => {
+      if (!zoneMode) return;
+      if (zoneMode === 'rect' && !zoneRectStart) return;
+      if (zoneMode === 'poly' && !(zonePolyPoints && zonePolyPoints.length)) return;
+      const pc = pageCoordsFromEvent(e);
+      renderZoneDraftPreview({ x: clamp01(pc.x), y: clamp01(pc.y) });
     });
     window.addEventListener('mousemove', (e) => {
       if (!dragging) return;
@@ -892,12 +1230,10 @@
       if (!dragging) return;
       dragging = false;
       if (!movedFar && armedCode && currentFloor()) {
-        const wrapRect = $('#canvasWrap').getBoundingClientRect();
-        const localX = (e.clientX - wrapRect.left) / zoom;
-        const localY = (e.clientY - wrapRect.top) / zoom;
-        if (localX < 0 || localY < 0 || localX > pageNaturalW || localY > pageNaturalH) return;
+        const pc = pageCoordsFromEvent(e);
+        if (!pc.inBounds) return;
         const floor = currentFloor();
-        floor.placements.push({ id: 'p' + (++placementCounter), code: armedCode, qty: 1, x: localX / pageNaturalW, y: localY / pageNaturalH });
+        floor.placements.push({ id: 'p' + (++placementCounter), code: armedCode, qty: 1, x: pc.x, y: pc.y });
         renderMarkers(); renderFloorStats(); scheduleDraftSave();
       }
     });
@@ -929,11 +1265,55 @@
       }
     });
 
+    // Alt+drag an existing zone shape to duplicate it
+    window.addEventListener('mousemove', (e) => {
+      if (!zoneCloneDrag) return;
+      const dx = (e.clientX - zoneCloneDrag.startX) / zoom / pageNaturalW;
+      const dy = (e.clientY - zoneCloneDrag.startY) / zoom / pageNaturalH;
+      if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) zoneCloneDrag.moved = true;
+      if (zoneCloneDrag.moved) {
+        renderZoneClonePreview(zoneCloneDrag.shapes.map(ring => ring.map(p => ({ x: clamp01(p.x + dx), y: clamp01(p.y + dy) }))));
+      }
+    });
+    window.addEventListener('mouseup', (e) => {
+      if (!zoneCloneDrag) return;
+      const zc = zoneCloneDrag;
+      zoneCloneDrag = null;
+      renderZoneClonePreview(null);
+      if (zc.moved) {
+        const dx = (e.clientX - zc.startX) / zoom / pageNaturalW;
+        const dy = (e.clientY - zc.startY) / zoom / pageNaturalH;
+        const shapes = zc.shapes.map(ring => ring.map(p => ({ x: clamp01(p.x + dx), y: clamp01(p.y + dy) })));
+        const name = nextZoneName(zc.floor, zc.baseName);
+        const zone = { id: 'z' + (++zoneCounter), name, shapes };
+        zc.floor.zones = zc.floor.zones || [];
+        zc.floor.zones.push(zone);
+        selectedZoneIds = new Set([zone.id]);
+        renderZones(); renderZonesPanel(); scheduleDraftSave();
+        toast(`تم إنشاء نسخة: ${name}`);
+      }
+    });
+
+    function overlayOpen() {
+      return !$('#popupOverlay').classList.contains('hidden') ||
+             !$('#legendOverlay').classList.contains('hidden') ||
+             !$('#csvOverlay').classList.contains('hidden') ||
+             !$('#customizeOverlay').classList.contains('hidden');
+    }
     document.addEventListener('keydown', (e) => {
+      const active = document.activeElement;
+      const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+
       if (e.key === 'Escape') {
+        if (zoneMode === 'poly' && zonePolyPoints && zonePolyPoints.length) { cancelZoneDraft(); return; }
+        if (zoneMode) { disarmZone(); return; }
         if (armedCode) disarm();
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
+        return;
       }
+      if (!typing && zoneMode === 'poly' && e.key === 'Enter') { e.preventDefault(); finalizePolygon(); return; }
+      if (typing || overlayOpen()) return;
+      if (/^[a-zA-Z]$/.test(e.key)) handleZoneShortcutKey(e.key.toUpperCase());
     });
   }
 
