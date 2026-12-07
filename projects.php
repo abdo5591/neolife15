@@ -108,5 +108,14 @@ if ($method === 'POST') {
     exit;
 }
 
+if ($method === 'DELETE') {
+    parse_str($_SERVER['QUERY_STRING'] ?? '', $qs);
+    $id = (int)($qs['id'] ?? 0);
+    $stmt = $pdo->prepare('DELETE FROM projects WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    echo json_encode(['ok' => true, 'deleted' => $stmt->rowCount() > 0]);
+    exit;
+}
+
 http_response_code(405);
 echo json_encode(['error' => 'method not allowed']);
