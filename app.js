@@ -1479,6 +1479,39 @@
     $('#legendPanel').classList.add('hidden');
     $('#stage').classList.remove('legend-open');
   }
+  function toggleLegendMinimized() {
+    const panel = $('#legendPanel');
+    panel.classList.toggle('legend-collapsed');
+    const icon = $('#minimizeLegend i');
+    if (icon) icon.className = panel.classList.contains('legend-collapsed') ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+  }
+  // Small card is draggable by its header — lets the user tuck it anywhere over the drawing
+  // instead of it being pinned to one spot. Switches from the initial left/bottom anchor to an
+  // explicit left/top position (in px, clamped to stay on screen) on the first drag.
+  function initLegendDrag() {
+    const panel = $('#legendPanel');
+    const handle = $('#legendDragHandle');
+    let dragging = false, startX = 0, startY = 0, startLeft = 0, startTop = 0;
+    handle.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return; // let the minimize/close buttons work normally
+      dragging = true;
+      const r = panel.getBoundingClientRect();
+      const parentR = panel.offsetParent.getBoundingClientRect();
+      startLeft = r.left - parentR.left; startTop = r.top - parentR.top;
+      startX = e.clientX; startY = e.clientY;
+      panel.style.left = startLeft + 'px'; panel.style.top = startTop + 'px'; panel.style.bottom = 'auto';
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const parentR = panel.offsetParent.getBoundingClientRect();
+      let left = startLeft + (e.clientX - startX), top = startTop + (e.clientY - startY);
+      left = Math.max(0, Math.min(left, parentR.width - panel.offsetWidth));
+      top = Math.max(0, Math.min(top, parentR.height - panel.offsetHeight));
+      panel.style.left = left + 'px'; panel.style.top = top + 'px';
+    });
+    document.addEventListener('mouseup', () => { dragging = false; });
+  }
   function toggleLegendPanel() {
     if ($('#legendPanel').classList.contains('hidden')) openLegend();
     else closeLegendPanel();
@@ -2092,6 +2125,8 @@
 
     $('#btnLegend').addEventListener('click', toggleLegendPanel);
     $('#closeLegend').addEventListener('click', closeLegendPanel);
+    $('#minimizeLegend').addEventListener('click', toggleLegendMinimized);
+    initLegendDrag();
     $('#btnCopyLegend').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText(legendAsText(legendActiveTab)); toast('Legend copied'); } catch (e) { toast('Could not copy'); }
     });

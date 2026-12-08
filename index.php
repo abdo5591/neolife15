@@ -76,15 +76,28 @@
   .marker.highlight{animation:markerPulseGlow 1.1s ease-out infinite}
 
   #zoomCtrl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--border);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);z-index:5;transition:bottom .2s}
-  #stage.legend-open #zoomCtrl{bottom:calc(46vh + 16px)}
 
-  /* ---- Device Legend panel — docked under the drawing, inside #stage (not a blocking overlay) ---- */
-  #legendPanel{position:absolute;left:0;right:0;bottom:0;max-height:46vh;background:#fff;border-top:1px solid var(--border);box-shadow:0 -6px 24px rgba(0,0,0,.16);display:flex;flex-direction:column;z-index:15;padding:14px 22px 16px}
-  #legendPanel .legend-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:2px}
-  #legendPanel .legend-head h2{margin:0;font-size:16px}
-  #legendPanel .legend-head .sub{color:var(--ink-2);font-size:12.5px;margin-top:2px}
-  #legendPanel .legend-actions{flex-wrap:wrap}
-  #legendPanel .legend-actions .btn{flex:0 0 auto}
+  /* ---- Device Legend — a small floating card docked in a corner of the drawing itself, not a
+     full-width fixed drawer: it only covers a small part of the plan, can be resized (drag its
+     bottom-right corner) and dragged by its header to anywhere over the canvas. ---- */
+  #legendPanel{position:absolute;left:16px;bottom:16px;width:300px;height:280px;min-width:230px;min-height:150px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);resize:both;overflow:hidden;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;z-index:15;padding:9px 10px 8px}
+  #legendPanel.legend-collapsed{height:auto!important;width:230px;resize:none}
+  #legendPanel.legend-collapsed #legendTabs,#legendPanel.legend-collapsed #legendBody,#legendPanel.legend-collapsed .legend-actions{display:none}
+  #legendPanel .legend-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px;cursor:move;user-select:none}
+  #legendPanel .legend-head h2{margin:0;font-size:12.5px}
+  #legendPanel .legend-head .sub{color:var(--ink-2);font-size:9.5px;margin-top:1px;line-height:1.3}
+  #legendPanel .legend-head-btns{display:flex;gap:3px;flex:0 0 auto}
+  #legendPanel .legend-head-btns button{width:20px;height:20px;font-size:10px;border:none;background:var(--panel-2);border-radius:6px;color:var(--ink-2)}
+  #legendPanel .legend-head-btns button:hover{background:var(--border);color:var(--ink)}
+  #legendPanel .modalTabs{gap:4px;margin-bottom:5px;flex-wrap:wrap}
+  #legendPanel .modalTabs button{padding:3px 8px;font-size:9.5px}
+  #legendPanel #legendBody{overflow:auto}
+  #legendPanel table.legend th{padding:3px 4px;font-size:8.5px}
+  #legendPanel table.legend td{padding:3px 4px;font-size:10px}
+  #legendPanel table.legend img,#legendPanel .legend .noimg{width:20px;height:20px;border-radius:4px}
+  #legendPanel .legend-actions{flex-wrap:wrap;gap:4px;margin-top:5px}
+  #legendPanel .legend-actions .btn{flex:0 0 auto;font-size:9.5px;padding:4px 7px}
+  #legendPanel .printopts{font-size:9px;display:flex;gap:6px;flex-wrap:wrap}
   .legend-row{cursor:pointer}
   .legend-row:hover{background:#eff6ff}
   .printopts{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--ink-2);margin-inline-start:auto}
@@ -386,14 +399,18 @@
     </div>
     <div id="markerTooltip" class="hidden"></div>
 
-    <!-- Device Legend — docked directly under the drawing, not a blocking popup -->
+    <!-- Device Legend — a small, movable, resizable card docked in a corner of the drawing itself,
+         not a fixed full-width drawer: it only covers a small part of the plan by default. -->
     <div id="legendPanel" class="hidden">
-      <div class="legend-head">
+      <div class="legend-head" id="legendDragHandle">
         <div>
           <h2>Floor Legends</h2>
-          <div class="sub">اضغط على أي سطر لتحديد مكانه في الرسمة فورًا</div>
+          <div class="sub">اضغط على أي سطر لتحديد مكانه · اسحب من هنا لتحريك الصندوق</div>
         </div>
-        <button class="panelClose" id="closeLegend"><i class="fa-solid fa-xmark"></i></button>
+        <div class="legend-head-btns">
+          <button id="minimizeLegend" title="طي/عرض"><i class="fa-solid fa-chevron-down"></i></button>
+          <button class="panelClose" id="closeLegend"><i class="fa-solid fa-xmark"></i></button>
+        </div>
       </div>
       <div class="modalTabs" id="legendTabs"></div>
       <div id="legendBody"></div>
