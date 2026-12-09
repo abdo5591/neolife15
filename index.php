@@ -277,7 +277,7 @@
   .cz-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px}
   .cz-tile img,.cz-tile .noimg{width:100%;aspect-ratio:1/1;border-radius:9px;object-fit:cover;background:#fff}
   .cz-tile .noimg{display:flex;align-items:center;justify-content:center;color:#93c5fd;font-size:30px}
-  .cz-tile .tname{font-size:13.5px;font-weight:600;text-align:center;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cz-tile .tname{font-size:11px;font-weight:600;text-align:center;line-height:1.3;word-break:break-word}
   .cz-tile .tile-remove{position:absolute;top:6px;right:6px;background:rgba(255,255,255,.92);border:none;color:var(--ink-2);width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
   .cz-tile .tile-remove:hover{background:#fee2e2;color:var(--danger)}
   .cz-addgroup-row,.cz-addsystem-row{display:flex;gap:8px;align-items:center}

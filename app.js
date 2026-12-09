@@ -946,6 +946,14 @@
       });
       svg.appendChild(g);
     });
+    refreshLegendIfOpen();
+  }
+  // The legend card shows a live snapshot of what's placed — whenever a device is added, removed,
+  // moved or its quantity changes, renderMarkers() runs right after, so hooking in here keeps the
+  // table in sync immediately instead of only updating the next time someone clicks into it.
+  function refreshLegendIfOpen() {
+    const panel = $('#legendPanel');
+    if (panel && !panel.classList.contains('hidden')) renderLegendBody();
   }
 
   // ---------- marker hover tooltip (shows device specs without clicking) ----------
