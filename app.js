@@ -1043,7 +1043,7 @@
   // table in sync immediately instead of only updating the next time someone clicks into it.
   function refreshLegendIfOpen() {
     const panel = $('#legendPanel');
-    if (panel && !panel.classList.contains('hidden')) renderLegendBody();
+    if (panel && !panel.classList.contains('legend-peek-hidden')) renderLegendBody();
   }
 
   // ---------- marker hover tooltip (shows device specs without clicking) ----------
@@ -1657,25 +1657,66 @@
     }
     return -1;
   }
-  function openLegend() {
-    if (!floors.length) { toast('Add a floor plan first'); return; }
+  // ---------- legend panel: pin / auto-hide-on-hover + persisted size ----------
+  // "Pinned" (opened via the toolbar button) stays visible regardless of the mouse. Otherwise the
+  // panel idles slid off-screen to the left and peeks in as soon as the cursor nears the left edge
+  // (or touches the panel itself), sliding back out a moment after the mouse leaves both — keeps it
+  // out of the way on small screens without losing one-click access.
+  const LEGEND_UI_KEY = 'neolife_legend_ui_v1';
+  let legendPinned = false;
+  let legendHoverTimer = null;
+  function saveLegendUiState() {
+    const panel = $('#legendPanel');
+    const state = { collapsed: panel.classList.contains('legend-collapsed'), width: panel.style.width || '' };
+    if (panel.style.left && panel.style.top && panel.style.bottom === 'auto') {
+      state.left = panel.style.left; state.top = panel.style.top;
+    }
+    try { localStorage.setItem(LEGEND_UI_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+  function applyLegendUiState() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(LEGEND_UI_KEY) || 'null'); } catch (e) { /* ignore */ }
+    if (!s) return;
+    const panel = $('#legendPanel');
+    if (s.width) panel.style.width = s.width;
+    if (s.left && s.top) { panel.style.left = s.left; panel.style.top = s.top; panel.style.bottom = 'auto'; }
+    if (s.collapsed) {
+      panel.classList.add('legend-collapsed');
+      const icon = $('#minimizeLegend i');
+      if (icon) icon.className = 'fa-solid fa-chevron-up';
+    }
+  }
+  function cancelLegendAutoHide() { clearTimeout(legendHoverTimer); }
+  function scheduleLegendAutoHide() {
+    if (legendPinned) return;
+    clearTimeout(legendHoverTimer);
+    legendHoverTimer = setTimeout(() => { $('#legendPanel').classList.add('legend-peek-hidden'); }, 350);
+  }
+  function revealLegendPeek() {
+    if (!floors.length) return; // nothing to show yet — stay out of the way
+    cancelLegendAutoHide();
     if (!legendActiveTab || (legendActiveTab !== 'all' && !floors.find(f => f.id === legendActiveTab))) {
       legendActiveTab = floors[0].id;
     }
     renderLegendTabs();
     renderLegendBody();
-    $('#legendPanel').classList.remove('hidden');
-    $('#stage').classList.add('legend-open');
+    $('#legendPanel').classList.remove('legend-peek-hidden');
+  }
+  function openLegend() {
+    if (!floors.length) { toast('Add a floor plan first'); return; }
+    legendPinned = true;
+    revealLegendPeek();
   }
   function closeLegendPanel() {
-    $('#legendPanel').classList.add('hidden');
-    $('#stage').classList.remove('legend-open');
+    legendPinned = false;
+    $('#legendPanel').classList.add('legend-peek-hidden');
   }
   function toggleLegendMinimized() {
     const panel = $('#legendPanel');
     panel.classList.toggle('legend-collapsed');
     const icon = $('#minimizeLegend i');
     if (icon) icon.className = panel.classList.contains('legend-collapsed') ? 'fa-solid fa-chevron-up' : 'fa-solid fa-chevron-down';
+    saveLegendUiState();
   }
   // Small card is draggable by its header — lets the user tuck it anywhere over the drawing
   // instead of it being pinned to one spot. Switches from the initial left/bottom anchor to an
@@ -1706,11 +1747,27 @@
       top = Math.max(0, Math.min(top, parentR.height - panel.offsetHeight));
       panel.style.left = left + 'px'; panel.style.top = top + 'px';
     });
-    document.addEventListener('mouseup', () => { dragging = false; });
+    document.addEventListener('mouseup', () => { if (dragging) { dragging = false; saveLegendUiState(); } });
+    // The CSS `resize:horizontal` handle (bottom corner) doesn't fire any JS event of its own —
+    // watch the panel's own box for width changes instead, debounced so we don't write on every pixel.
+    if (window.ResizeObserver) {
+      let saveT = null;
+      new ResizeObserver(() => { clearTimeout(saveT); saveT = setTimeout(saveLegendUiState, 400); }).observe(panel);
+    }
+    // Hover-to-peek: nearing the left edge (or the panel itself, once visible) reveals it; leaving
+    // both slides it back out, unless it's pinned open via the toolbar button.
+    const edgeZone = $('#legendEdgeZone');
+    if (edgeZone) {
+      edgeZone.addEventListener('mouseenter', revealLegendPeek);
+      edgeZone.addEventListener('mouseleave', scheduleLegendAutoHide);
+    }
+    panel.addEventListener('mouseenter', cancelLegendAutoHide);
+    panel.addEventListener('mouseleave', scheduleLegendAutoHide);
+    applyLegendUiState();
   }
   function toggleLegendPanel() {
-    if ($('#legendPanel').classList.contains('hidden')) openLegend();
-    else closeLegendPanel();
+    if (legendPinned) closeLegendPanel();
+    else openLegend();
   }
   function renderLegendTabs() {
     const bar = $('#legendTabs'); bar.innerHTML = '';
@@ -1765,7 +1822,7 @@
     body.innerHTML = '';
     if (!rows.length && !isAll) { body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--ink-2)">No devices placed yet.</div>'; return; }
     const table = el('table', 'legend');
-    table.innerHTML = `<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th>${isAll ? '<th>السعر</th>' : ''}</tr></thead>`;
+    table.innerHTML = `<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Qty</th><th>Location</th>${isAll ? '<th>السعر</th>' : ''}</tr></thead>`;
     const tbody = el('tbody');
     rows.forEach(r => {
       const name = r.c ? r.c.name : r.code;
@@ -1776,7 +1833,6 @@
         <td class="symcell"><svg width="26" height="26" viewBox="-14 -14 28 28">${markerGroup(type.key, type.color)}</svg></td>
         <td>${imgTag(r.c ? r.c.image : null)}</td>
         <td>${escapeHtml(name)}</td>
-        <td>${escapeHtml(r.code)}</td>
         <td><b>${r.qty}</b>${r.accessoriesQty ? `<span class="legend-acc-badge">+${r.accessoriesQty} accessories</span>` : ''}</td>
         <td>${escapeHtml(r.location)}</td>${isAll ? '<td></td>' : ''}`;
       tr.addEventListener('click', () => highlightLegendRow(r.floorId, r.code, r.zoneName));
@@ -1790,13 +1846,12 @@
       const securityGi = groupIndexByLabelAr('الأمن والشبكات');
       const hasLighting = lightingGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === lightingGi);
       const hasSecurity = securityGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === securityGi);
-      const fixedRow = (label, note, codeCell, priceCell) => {
+      const fixedRow = (label, note, priceCell) => {
         const tr = el('tr', 'legend-row legend-fixed-row');
         tr.innerHTML = `
           <td class="symcell"><i class="fa-solid fa-thumbtack"></i></td>
           <td></td>
           <td><b>${escapeHtml(label)}</b><div style="font-size:11px;color:var(--ink-2)">${escapeHtml(note)}</div></td>
-          <td>${escapeHtml(codeCell)}</td>
           <td><b>1</b></td>
           <td>بند ثابت</td>
           <td>${priceCell}</td>`;
@@ -1804,7 +1859,7 @@
         return tr;
       };
       if (hasLighting) {
-        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام التحكم والإضاءة', COMMISSIONING_DAFTRA_CODE,
+        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام التحكم والإضاءة',
           `<input type="text" class="commissioning-price-input" data-key="lighting" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.lighting || '')}">`);
         tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
           commissioningPrices.lighting = e.target.value;
@@ -1812,14 +1867,14 @@
         });
       }
       if (hasSecurity) {
-        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام الأمن والشبكات', COMMISSIONING_DAFTRA_CODE,
+        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام الأمن والشبكات',
           `<input type="text" class="commissioning-price-input" data-key="security" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.security || '')}">`);
         tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
           commissioningPrices.security = e.target.value;
           scheduleDraftSave();
         });
       }
-      fixedRow('DETAILED SHOP DRAWINGS', 'بند إجباري — آخر القائمة', SHOP_DRAWINGS_CODE, '200 <span style="opacity:.7">(خصم 100%)</span>');
+      fixedRow('DETAILED SHOP DRAWINGS', 'بند إجباري — آخر القائمة', '200 <span style="opacity:.7">(خصم 100%)</span>');
     }
     table.appendChild(tbody);
     body.appendChild(table);
@@ -1837,7 +1892,7 @@
     const cy = matches.reduce((s, p) => s + p.y, 0) / matches.length;
     const stage = $('#stage');
     const panelEl = $('#legendPanel');
-    const panelH = panelEl.classList.contains('hidden') ? 0 : panelEl.getBoundingClientRect().height;
+    const panelH = panelEl.classList.contains('legend-peek-hidden') ? 0 : panelEl.getBoundingClientRect().height;
     const visibleH = Math.max(stage.clientHeight - panelH, 80);
     zoom = Math.max(zoom, 1.3);
     panX = stage.clientWidth / 2 - cx * pageNaturalW * zoom;
@@ -2675,7 +2730,7 @@
         else if (!$('#popupOverlay').classList.contains('hidden')) closePopup();
         else if (!$('#pdfPickerOverlay').classList.contains('hidden')) closePdfPicker();
         else if (!$('#projectsPanel').classList.contains('hidden')) closeProjectsPanel();
-        else if (!$('#legendPanel').classList.contains('hidden')) closeLegendPanel();
+        else if (legendPinned) closeLegendPanel();
         return;
       }
       // Delete/Backspace while a zone is selected (and not typing in a field) removes it immediately

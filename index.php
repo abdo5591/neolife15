@@ -86,24 +86,26 @@
   /* ---- Device Legend — a small floating card docked in a corner of the drawing itself, not a
      full-width fixed drawer: it only covers a small part of the plan, can be resized (drag its
      bottom-right corner) and dragged by its header to anywhere over the canvas. ---- */
-  #legendPanel{position:absolute;left:16px;top:16px;bottom:16px;width:300px;min-width:230px;min-height:150px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);resize:horizontal;overflow:hidden;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;z-index:15;padding:9px 10px 8px}
-  #legendPanel.legend-collapsed{height:auto!important;bottom:auto!important;width:230px;resize:none}
+  #legendPanel{position:absolute;left:16px;top:16px;bottom:16px;width:340px;min-width:260px;min-height:150px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);resize:horizontal;overflow:hidden;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;z-index:15;padding:10px 11px 9px;transition:transform .25s ease}
+  #legendPanel.legend-peek-hidden{transform:translateX(calc(-100% - 20px));pointer-events:none}
+  #legendPanel.legend-collapsed{height:auto!important;bottom:auto!important;width:260px;resize:none}
   #legendPanel.legend-collapsed #legendTabs,#legendPanel.legend-collapsed #legendBody,#legendPanel.legend-collapsed .legend-actions{display:none}
-  #legendPanel .legend-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px;cursor:move;user-select:none}
-  #legendPanel .legend-head h2{margin:0;font-size:12.5px}
-  #legendPanel .legend-head .sub{color:var(--ink-2);font-size:9.5px;margin-top:1px;line-height:1.3}
-  #legendPanel .legend-head-btns{display:flex;gap:3px;flex:0 0 auto}
-  #legendPanel .legend-head-btns button{width:20px;height:20px;font-size:10px;border:none;background:var(--panel-2);border-radius:6px;color:var(--ink-2)}
+  #legendEdgeZone{position:absolute;left:0;top:0;bottom:0;width:18px;z-index:14}
+  #legendPanel .legend-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:5px;cursor:move;user-select:none}
+  #legendPanel .legend-head h2{margin:0;font-size:14px}
+  #legendPanel .legend-head .sub{color:var(--ink-2);font-size:10.5px;margin-top:1px;line-height:1.3}
+  #legendPanel .legend-head-btns{display:flex;gap:5px;flex:0 0 auto}
+  #legendPanel .legend-head-btns button{width:30px;height:30px;font-size:14px;border:none;background:var(--panel-2);border-radius:7px;color:var(--ink-2)}
   #legendPanel .legend-head-btns button:hover{background:var(--border);color:var(--ink)}
-  #legendPanel .modalTabs{gap:4px;margin-bottom:5px;flex-wrap:wrap}
-  #legendPanel .modalTabs button{padding:3px 8px;font-size:9.5px}
+  #legendPanel .modalTabs{gap:5px;margin-bottom:6px;flex-wrap:wrap}
+  #legendPanel .modalTabs button{padding:6px 11px;font-size:12px}
   #legendPanel #legendBody{overflow:auto}
-  #legendPanel table.legend th{padding:3px 4px;font-size:8.5px}
-  #legendPanel table.legend td{padding:3px 4px;font-size:10px}
-  #legendPanel table.legend img,#legendPanel .legend .noimg{width:20px;height:20px;border-radius:4px}
-  #legendPanel .legend-actions{flex-wrap:wrap;gap:6px;margin-top:7px}
-  #legendPanel .legend-actions .btn{flex:0 0 auto;font-size:13px;padding:7px 11px}
-  #legendPanel .printopts{font-size:12px;display:flex;gap:8px;flex-wrap:wrap}
+  #legendPanel table.legend th{padding:5px 6px;font-size:11px}
+  #legendPanel table.legend td{padding:7px 6px;font-size:14px}
+  #legendPanel table.legend img,#legendPanel .legend .noimg{width:30px;height:30px;border-radius:5px}
+  #legendPanel .legend-actions{flex-wrap:wrap;gap:8px;margin-top:8px}
+  #legendPanel .legend-actions .btn{flex:0 0 auto;font-size:15px;padding:12px 18px;min-height:44px}
+  #legendPanel .printopts{font-size:14px;display:flex;gap:10px;flex-wrap:wrap}
   .legend-row{cursor:pointer}
   .legend-row:hover{background:#eff6ff}
   .printopts{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--ink-2);margin-inline-start:auto}
@@ -191,7 +193,7 @@
   .legend-fixed-row{background:#fffbeb;cursor:default}
   .legend-fixed-row:hover{background:#fffbeb}
   .legend-fixed-row .symcell i{color:var(--warn);font-size:15px}
-  .commissioning-price-input{width:84px;padding:4px 6px;font-size:12.5px;border:1px solid var(--border);border-radius:6px}
+  .commissioning-price-input{width:90px;padding:6px 7px;font-size:13.5px;border:1px solid var(--border);border-radius:6px}
 
   /* ---- Legend / CSV modal ---- */
   .bigmodal{width:720px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column;position:relative;padding:22px}
@@ -433,9 +435,14 @@
     </div>
     <div id="markerTooltip" class="hidden"></div>
 
+    <!-- Thin always-present strip at the left edge: hovering it (or the panel itself, once visible)
+         peeks the Floor Legends card in; moving away slides it back out unless pinned open. -->
+    <div id="legendEdgeZone"></div>
+
     <!-- Device Legend — a small, movable, resizable card docked in a corner of the drawing itself,
-         not a fixed full-width drawer: it only covers a small part of the plan by default. -->
-    <div id="legendPanel" class="hidden">
+         not a fixed full-width drawer: it only covers a small part of the plan by default. Idles
+         slid off-screen (legend-peek-hidden) and peeks in on hover — see legendEdgeZone above. -->
+    <div id="legendPanel" class="legend-peek-hidden">
       <div class="legend-head" id="legendDragHandle">
         <div>
           <h2>Floor Legends</h2>
