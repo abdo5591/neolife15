@@ -2868,6 +2868,10 @@
   table.dlm tbody tr.total-row td{background:var(--navy2);color:#fff;font-weight:700}
   table.dlm td.val{color:var(--navy2);font-weight:700}
 
+  /* Chrome/print dialogs strip background colors and images by default unless told to keep
+     them — without this, the navy cover, gold accents and shaded table rows all print as
+     plain white. Forces every element to print exactly as it renders on screen. */
+  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
   @media print{
     body{background:#fff}
     .sheet{box-shadow:none;margin:0 auto;page-break-after:always}
