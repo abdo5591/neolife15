@@ -3004,7 +3004,10 @@
   .notice{max-width:900px;margin:22px auto 0;background:#fffbea;border:1px solid #f3dd9a;color:#7a5b06;padding:12px 18px;border-radius:10px;font-size:13.5px;text-align:center}
   .pagewrap{max-width:900px;margin:0 auto;padding:30px 0 80px}
   .sheet{width:210mm;min-height:297mm;margin:28px auto;background:#fff;box-shadow:0 10px 40px rgba(15,23,42,.18);position:relative;overflow:hidden}
-  .en{font-family:'Plus Jakarta Sans',sans-serif;direction:ltr;display:inline-block}
+  /* unicode-bidi:isolate (not display:inline-block) keeps this class LTR-correct on plain
+     spans while leaving table cells (devtbl's name/code columns) as real table-cell boxes —
+     inline-block on a <td> pulls it out of the column grid and shifts every cell after it. */
+  .en{font-family:'Plus Jakarta Sans',sans-serif;direction:ltr;unicode-bidi:isolate}
   .pagefoot{position:absolute;bottom:12mm;left:18mm;right:18mm;display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:var(--gray)}
 
   .logo{display:inline-flex;align-items:center;gap:7px}
@@ -3053,9 +3056,11 @@
   .net-node .circ svg{width:26px;height:26px}
   .net-node .cnt{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--navy2);color:#fff;font-size:8.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;font-family:'Plus Jakarta Sans',sans-serif}
   .net-node b{display:block;font-size:12px;font-weight:700;color:var(--navy2)}
+  .net-bullets{padding:0 20mm;margin-top:-10mm}
 
   /* ===== PAGE 3 — SYSTEMS LIST (merged card 9+12+8 in Midnight Gold) ===== */
-  .sl-head{padding:20mm 20mm 0}
+  .sl-page-head{padding:20mm 20mm 0}
+  .sl-head{padding:14px 20mm 0}
   .sl-head .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--gold);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
   .sl-head h1{font-size:27px;font-weight:700;color:var(--navy2);margin:10px 0 14px}
   .sl-sub{font-size:13px;line-height:1.7;color:var(--ink-2,#6b7280);max-width:150mm;margin-bottom:16px}
@@ -3082,6 +3087,7 @@
   table.devtbl thead th{background:var(--navy2);color:#fff;font-size:10.5px;text-transform:uppercase;padding:10px 10px;text-align:right;font-family:'Plus Jakarta Sans',sans-serif}
   table.devtbl td{padding:8px 9px;border-bottom:1px solid var(--line)}
   .sd-total{margin-top:12px;text-align:left;font-size:15px;color:var(--navy2);font-weight:700;font-family:'Plus Jakarta Sans',sans-serif}
+  .sd-sep{height:1px;background:var(--line);margin:0 20mm}
 
   /* ===== PAGE 5 — PRICE SUMMARY ===== */
   .pr-head{padding:20mm 20mm 0}
@@ -3093,6 +3099,9 @@
   .pr-subhead{font-size:11px;letter-spacing:.1em;color:var(--gold);font-weight:800;margin:16px 0 2px;font-family:'Plus Jakarta Sans',sans-serif}
   .thanks{margin:18mm 20mm 0;padding:18px 20px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--gray);line-height:1.95}
   .thanks b{color:var(--navy2)}
+  .closing-logo{margin:14mm 20mm 0;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .closing-logo img{height:24px}
+  .closing-logo .en{font-size:9.5px;letter-spacing:.14em;color:var(--gray)}
 
   /* ===== PAGE — INTRODUCTION & SCOPE OF WORK ===== */
   .intro-head{padding:20mm 20mm 0}
@@ -3123,11 +3132,52 @@
   table.dlm td.val{color:var(--navy2);font-weight:700}
 
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
+  .prn-only{display:none}
+  /* Printed paper, not a screen: the design's solid navy/gold fills look great lit up on
+     screen, but on paper every one of those blocks is a full-bleed band of ink across an
+     entire page, repeated on every page — heavy, slow to print and quick to drain a cartridge.
+     This swaps each solid fill for the same navy/gold used as text and a thin border instead,
+     so the printed copy reads in the same brand colors without the ink cost. Screen/PDF-preview
+     keeps the richer look above; only an actual print (or "print to PDF") picks this up. */
   @media print{
     body{background:#fff}
     .pagewrap{padding:0;max-width:none;margin:0}
     .sheet{height:297mm;min-height:0;overflow:hidden;box-shadow:none;margin:0 auto;page-break-after:always}
     .sheet:last-child{page-break-after:auto}
+    .scr-only{display:none}
+    .prn-only{display:inline-block}
+
+    .cover{background:#fff;color:var(--navy2);border:1px solid var(--line)}
+    .cover-lines{opacity:.06}
+    .cover-sub{color:#5b6472}
+    .cover-bottom{border-top:1px solid var(--line);color:var(--gray)}
+    .cover-bottom b{color:var(--navy2)}
+    .logo-tagline{color:var(--gray)}
+
+    .sd-hero{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2);padding:14mm 20mm 10mm}
+    .sd-hero .ic{background:transparent;border:1.5px solid var(--gold)}
+    .sd-hero .ic svg{fill:var(--navy2)}
+    .sd-hero .meta{color:var(--gray)}
+
+    .mcard{background:#fff;color:var(--navy2);border:1px solid var(--navy2);box-shadow:none}
+    .mcard .tx b{color:var(--navy2)}
+    .mcard .ic{background:transparent;border:1.5px solid var(--gold)}
+    .mcard .ic svg{fill:var(--navy2)}
+    .mcard .cnt{background:transparent;border:1px solid var(--gold);color:var(--navy2)}
+    .mcard .num{color:rgba(13,24,48,.07)}
+
+    table.devtbl thead th{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2)}
+    table.dlm thead th{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2)}
+    table.dlm tbody tr.floor-row td{background:#fff;color:var(--navy2);border-top:1px solid var(--gold);border-bottom:1px solid var(--gold)}
+    table.dlm tbody tr.total-row td{background:#fff;color:var(--navy2);border-top:2px solid var(--navy2)}
+    table.dlm tbody tr:nth-child(even){background:#fff}
+
+    .pr-row.total{background:#fff;color:var(--navy2);border:2px solid var(--navy2);box-shadow:none}
+
+    .scope-col{background:#fff;border:1px solid var(--navy2)}
+    .scope-col h3 .tag{background:#fff;border:1px solid var(--navy2);color:var(--navy2)}
+
+    .closing-logo .en{color:var(--gray)}
   }
   @page{size:A4;margin:0}
 `;
@@ -3173,6 +3223,11 @@
           "netEyebrow": "PROJECT SCOPE",
           "netH1": "منزل واحد، تحكّم شامل",
           "netP": "الأنظمة الذكية المتكاملة ضمن هذا المشروع",
+          "netBullets": [
+              "تحكم موحّد بكل الأنظمة أعلاه من تطبيق واحد على الجوال، من داخل المنزل أو خارجه",
+              "مشاهد جاهزة (Scenes) تُشغّل عدة أجهزة بأمر واحد: مشهد خروج، مشهد نوم، مشهد استقبال ضيوف",
+              "بنية قابلة للتوسعة لاحقًا — إضافة أجهزة أو أنظمة جديدة دون تغيير التمديدات الأساسية"
+          ],
           "hubLabelHtml": "neo LIFE<br>HUB",
           "deviceWord": "جهاز",
           "devicesWord": "أجهزة",
@@ -3246,6 +3301,11 @@
           "netEyebrow": "PROJECT SCOPE",
           "netH1": "One Home, Total Control",
           "netP": "The integrated smart systems within this project",
+          "netBullets": [
+              "Unified control of every system above from one phone app, at home or away",
+              "Ready-made scenes trigger several devices with a single command: Away, Sleep, Guests",
+              "Built to expand later — add devices or whole systems without redoing the base wiring"
+          ],
           "hubLabelHtml": "neo LIFE<br>HUB",
           "deviceWord": "device",
           "devicesWord": "devices",
@@ -3288,7 +3348,10 @@
   function proposalLogoBlock(variant, lang) {
     const tag = lang === 'en' ? 'SMART HOME SOLUTIONS' : 'SMART HOME SOLUTIONS';
     if (variant === 'white') {
-      return `<div class="logo-block"><img src="${PROPOSAL_LOGO_WHITE}" style="height:30px" alt="neo LIFE"><div class="logo-tagline en">${tag}</div></div>`;
+      // The cover's dark background gets a light print version (see proposalCss's @media
+      // print), so the white logo would vanish on a white page — swap to the navy logo there,
+      // matched to whichever is visible via CSS rather than JS.
+      return `<div class="logo-block"><img class="scr-only" src="${PROPOSAL_LOGO_WHITE}" style="height:30px" alt="neo LIFE"><img class="prn-only" src="${PROPOSAL_LOGO_NAVY}" style="height:30px" alt="neo LIFE"><div class="logo-tagline en">${tag}</div></div>`;
     }
     return `<div class="logo"><img src="${PROPOSAL_LOGO_NAVY}" style="height:26px" alt="neo LIFE"></div>`;
   }
@@ -3366,6 +3429,7 @@
           <b>${S.hubLabelHtml}</b>
         </div>
       </div>
+      <div class="net-bullets">${(S.netBullets || []).map(b => `<div class="sd-bullet"><span class="chk">✓</span>${propEsc(b)}</div>`).join('')}</div>
       ${proposalFoot()}
     </div>`;
     const script = `
@@ -3406,7 +3470,10 @@
     return { html, script };
   }
 
-  function proposalSystemsListPage(data, groupKey, titleKey, eyebrowKey, subKey) {
+  // One group's (KNX or ELV) title + intro line + category cards, as a fragment — no logo
+  // header, no outer .sheet. proposalSystemsOverviewPage stacks both groups on a single page
+  // instead of giving each its own mostly-empty one.
+  function proposalSystemsListSection(data, groupKey, titleKey, eyebrowKey, subKey) {
     const S = PROPOSAL_STR[data.lang];
     const cats = PROPOSAL_CATEGORIES.filter(c => c.group === groupKey && data.catTotals[c.key] > 0);
     if (!cats.length) return '';
@@ -3421,14 +3488,24 @@
       </div>`;
     }).join('');
     return `
-    <div class="sheet">
       <div class="sl-head">
-        ${proposalLogoBlock('navy', data.lang)}
-        <div class="eyebrow en" style="margin-top:14px">${S[eyebrowKey]}</div>
+        <div class="eyebrow en">${S[eyebrowKey]}</div>
         <h1>${propEsc(S[titleKey])}</h1>
         ${S[subKey] ? `<div class="sl-sub">${propEsc(S[subKey])}</div>` : ''}
       </div>
-      <div class="sl-list">${cards}</div>
+      <div class="sl-list">${cards}</div>`;
+  }
+
+  // KNX and ELV overview sections share one printed page (one logo header, one footer) instead
+  // of each getting its own near-empty page.
+  function proposalSystemsOverviewPage(data) {
+    const knx = proposalSystemsListSection(data, 'knx', 'knxListH1', 'knxListEyebrow', 'knxListSub');
+    const elv = proposalSystemsListSection(data, 'elv', 'elvListH1', 'elvListEyebrow', 'elvListSub');
+    if (!knx && !elv) return '';
+    return `
+    <div class="sheet">
+      <div class="sl-page-head">${proposalLogoBlock('navy', data.lang)}</div>
+      ${knx}${knx && elv ? '<div class="sd-sep" style="margin:18px 20mm"></div>' : ''}${elv}
       ${proposalFoot()}
     </div>`;
   }
@@ -3633,18 +3710,18 @@
       }
   };
 
-  function proposalSystemDetailPages(data) {
-    const S = PROPOSAL_STR[data.lang];
-    return PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0).map(c => {
-      const items = Object.values(data.catItems[c.key] || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-      const bulletList = (PROPOSAL_BULLETS[c.key] && PROPOSAL_BULLETS[c.key][data.lang]) || [];
-      const bullets = bulletList.map(b => `
+  // One category's hero + bullets + device table, as a fragment (no outer .sheet/footer —
+  // proposalSystemDetailPages stacks 2-3 of these per printed page instead of giving every
+  // category its own near-empty page).
+  function proposalSystemDetailBlock(c, data, S) {
+    const items = Object.values(data.catItems[c.key] || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const bulletList = (PROPOSAL_BULLETS[c.key] && PROPOSAL_BULLETS[c.key][data.lang]) || [];
+    const bullets = bulletList.map(b => `
       <div class="sd-bullet"><span class="chk">✓</span>${propEsc(b)}</div>`).join('');
-      const rows = items.map(it => `
+    const rows = items.map(it => `
           <tr><td class="en">${propEsc(it.name)}</td><td class="en">${propEsc(it.code)}</td><td>${it.qty}</td><td>${it.price ? propMoney(it.price) : '—'}</td><td>${it.price ? propMoney(it.price * it.qty) : '—'}</td></tr>`).join('');
-      const totalPrice = data.catPrice[c.key] || 0;
-      return `
-    <div class="sheet">
+    const totalPrice = data.catPrice[c.key] || 0;
+    return `
       <div class="sd-hero">
         <div class="ic"><svg viewBox="0 0 24 24">${c.icon}</svg></div>
         <div><h2>${propEsc(c.label[data.lang])}</h2><div class="meta en">${data.catTotals[c.key]} ${S.sdUnit}</div></div>
@@ -3656,10 +3733,34 @@
           <tbody>${rows}</tbody>
         </table>
         ${totalPrice > 0 ? `<div class="sd-total">${S.sdTotalPrefix} ${propMoney(totalPrice)} ${S.currency}</div>` : ''}
-      </div>
-      ${proposalFoot()}
-    </div>`;
+      </div>`;
+  }
+
+  // Packs categories onto as few printed pages as will comfortably hold them, instead of one
+  // near-empty page per category — a 1-row table (hero + 3 bullets + 1 row) is a small fraction
+  // of a page, so 2-3 of those stack onto one sheet; a category with a long device list still
+  // gets a page to itself. The "weight" units are a rough stand-in for vertical space.
+  function proposalSystemDetailPages(data) {
+    const S = PROPOSAL_STR[data.lang];
+    const MAX_WEIGHT = 10;
+    const cats = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0);
+    const pages = [];
+    let current = [];
+    let weight = 0;
+    cats.forEach(c => {
+      const itemCount = Object.keys(data.catItems[c.key] || {}).length;
+      const bulletCount = ((PROPOSAL_BULLETS[c.key] && PROPOSAL_BULLETS[c.key][data.lang]) || []).length;
+      const w = 2 + bulletCount * 0.5 + itemCount;
+      if (current.length && weight + w > MAX_WEIGHT) { pages.push(current); current = []; weight = 0; }
+      current.push(c);
+      weight += w;
     });
+    if (current.length) pages.push(current);
+    return pages.map(group => `
+    <div class="sheet">
+      ${group.map(c => proposalSystemDetailBlock(c, data, S)).join('<div class="sd-sep"></div>')}
+      ${proposalFoot()}
+    </div>`);
   }
 
   function proposalPricePage(data) {
@@ -3684,6 +3785,7 @@
         <div class="pr-row total"><span>${S.totalLabel}</span><span>${propMoney(data.total)} ${S.currency}</span></div>` : `<div class="pr-row"><span>${S.noPricing}</span><span>—</span></div>`}
       </div>
       <div class="thanks">${S.thanks}</div>
+      <div class="closing-logo"><img src="${PROPOSAL_LOGO_NAVY}" alt="neo LIFE"><div class="en">SMART HOME SOLUTIONS</div></div>
       ${proposalFoot()}
     </div>`;
   }
@@ -3695,8 +3797,7 @@
       proposalCoverPage(data),
       proposalIntroPage(data.lang),
       net.html,
-      proposalSystemsListPage(data, 'knx', 'knxListH1', 'knxListEyebrow', 'knxListSub'),
-      proposalSystemsListPage(data, 'elv', 'elvListH1', 'elvListEyebrow', 'elvListSub'),
+      proposalSystemsOverviewPage(data),
       ...proposalMatrixPages(data),
       ...proposalSystemDetailPages(data),
       proposalPricePage(data)
