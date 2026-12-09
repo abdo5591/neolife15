@@ -3057,15 +3057,16 @@
   /* ===== PAGE 3 — SYSTEMS LIST (merged card 9+12+8 in Midnight Gold) ===== */
   .sl-head{padding:20mm 20mm 0}
   .sl-head .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--gold);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
-  .sl-head h1{font-size:27px;font-weight:700;color:var(--navy2);margin:10px 0 18px}
+  .sl-head h1{font-size:27px;font-weight:700;color:var(--navy2);margin:10px 0 14px}
+  .sl-sub{font-size:13px;line-height:1.7;color:var(--ink-2,#6b7280);max-width:150mm;margin-bottom:16px}
   .sl-list{padding:0 20mm}
-  .mcard{border-radius:9px;padding:13px 15px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden;background:var(--navy2);box-shadow:0 8px 18px rgba(0,0,0,.2);margin-bottom:9px}
+  .mcard{border-radius:9px;padding:15px;display:flex;align-items:center;gap:14px;position:relative;overflow:hidden;background:var(--navy2);box-shadow:0 8px 18px rgba(0,0,0,.2);margin-bottom:11px}
   .mcard .num{position:absolute;left:-4px;bottom:-16px;font-size:58px;font-weight:800;line-height:1;color:rgba(255,255,255,.06);font-family:'Plus Jakarta Sans',sans-serif}
-  .mcard .ic{width:38px;height:38px;border-radius:9px;background:rgba(212,168,75,.2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;position:relative;z-index:1}
-  .mcard .ic svg{width:20px;height:20px;fill:var(--goldL)}
+  .mcard .ic{width:40px;height:40px;border-radius:9px;background:rgba(212,168,75,.2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;position:relative;z-index:1}
+  .mcard .ic svg{width:21px;height:21px;fill:var(--goldL)}
   .mcard .tx{position:relative;z-index:1;flex:1}
-  .mcard .tx b{display:block;font-size:15px;color:#fff;font-weight:700}
-  .mcard .tx span{font-size:11.5px;color:#9aa3b5}
+  .mcard .tx b{display:block;font-size:15px;color:#fff;font-weight:700;margin-bottom:3px}
+  .mcard .tx span{display:block;font-size:11.5px;line-height:1.5;color:#9aa3b5;max-width:120mm}
   .mcard .cnt{position:relative;z-index:1;background:rgba(212,168,75,.2);color:var(--goldL);font-size:11.5px;font-weight:700;padding:5px 13px;border-radius:999px;white-space:nowrap;font-family:'Plus Jakarta Sans',sans-serif}
 
   /* ===== PAGE 4 — SYSTEM DETAIL ===== */
@@ -3178,8 +3179,10 @@
           "mcardUnit": "نقطة/جهاز",
           "knxListEyebrow": "KNX WIRED SYSTEMS",
           "knxListH1": "الأنظمة السلكية KNX",
+          "knxListSub": "شبكة سلكية موحدة تربط الإضاءة والمفاتيح والستائر والتكييف وأجهزة الاستشعار بلوحة تحكم مركزية واحدة، لتتحكم بالمنزل بالكامل من مكان واحد أو عبر الجوال، بثبات واستقرار عاليين على المدى الطويل.",
           "elvListEyebrow": "ELV LOW-CURRENT SYSTEMS",
           "elvListH1": "أنظمة ELV (التيار المنخفض)",
+          "elvListSub": "منظومة الأمن والشبكات التي تحمي المنزل وتراقبه وتبقيه متصلًا: كاميرات مراقبة، اتصال داخلي ذكي بالباب، تغطية واي فاي شاملة، ونظام صوتي موزّع — كل ذلك يُدار من تطبيق واحد.",
           "dlmEyebrow": "SMART DEVICE LOCATION",
           "dlmH1": "جدول توزيع الأجهزة على الفراغات",
           "areaCol": "المنطقة",
@@ -3249,8 +3252,10 @@
           "mcardUnit": "points/devices",
           "knxListEyebrow": "KNX WIRED SYSTEMS",
           "knxListH1": "KNX Wired Systems",
+          "knxListSub": "A single wired backbone linking lighting, switches, curtains, AC and sensors to one central controller — control the whole home from one place or your phone, with long-term reliability.",
           "elvListEyebrow": "ELV LOW-CURRENT SYSTEMS",
           "elvListH1": "ELV Systems (Low Current)",
+          "elvListSub": "The security and connectivity layer that protects, monitors and connects the home: CCTV, smart video intercom, full Wi-Fi coverage and distributed sound — all managed from one app.",
           "dlmEyebrow": "SMART DEVICE LOCATION",
           "dlmH1": "Device Location Matrix",
           "areaCol": "Area",
@@ -3401,23 +3406,27 @@
     return { html, script };
   }
 
-  function proposalSystemsListPage(data, groupKey, titleKey, eyebrowKey) {
+  function proposalSystemsListPage(data, groupKey, titleKey, eyebrowKey, subKey) {
     const S = PROPOSAL_STR[data.lang];
     const cats = PROPOSAL_CATEGORIES.filter(c => c.group === groupKey && data.catTotals[c.key] > 0);
     if (!cats.length) return '';
-    const cards = cats.map((c, i) => `
+    const cards = cats.map((c, i) => {
+      const bullet = (PROPOSAL_BULLETS[c.key] && PROPOSAL_BULLETS[c.key][data.lang] && PROPOSAL_BULLETS[c.key][data.lang][0]) || '';
+      return `
       <div class="mcard">
         <div class="num">${String(i + 1).padStart(2, '0')}</div>
         <div class="ic"><svg viewBox="0 0 24 24">${c.icon}</svg></div>
-        <div class="tx"><b>${propEsc(c.label[data.lang])}</b></div>
+        <div class="tx"><b>${propEsc(c.label[data.lang])}</b>${bullet ? `<span>${propEsc(bullet)}</span>` : ''}</div>
         <div class="cnt">${data.catTotals[c.key]} ${S.mcardUnit}</div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     return `
     <div class="sheet">
       <div class="sl-head">
         ${proposalLogoBlock('navy', data.lang)}
         <div class="eyebrow en" style="margin-top:14px">${S[eyebrowKey]}</div>
         <h1>${propEsc(S[titleKey])}</h1>
+        ${S[subKey] ? `<div class="sl-sub">${propEsc(S[subKey])}</div>` : ''}
       </div>
       <div class="sl-list">${cards}</div>
       ${proposalFoot()}
@@ -3686,8 +3695,8 @@
       proposalCoverPage(data),
       proposalIntroPage(data.lang),
       net.html,
-      proposalSystemsListPage(data, 'knx', 'knxListH1', 'knxListEyebrow'),
-      proposalSystemsListPage(data, 'elv', 'elvListH1', 'elvListEyebrow'),
+      proposalSystemsListPage(data, 'knx', 'knxListH1', 'knxListEyebrow', 'knxListSub'),
+      proposalSystemsListPage(data, 'elv', 'elvListH1', 'elvListEyebrow', 'elvListSub'),
       ...proposalMatrixPages(data),
       ...proposalSystemDetailPages(data),
       proposalPricePage(data)
