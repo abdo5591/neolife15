@@ -2890,7 +2890,8 @@
 
   // Walks every floor's placements, resolves each to a category + room (via zoneForPoint,
   // the same lookup the legend uses), and totals everything project-wide.
-  function buildProposalData(clientName, lang) {
+  function buildProposalData(clientName, lang, svcInput) {
+    const svc = svcInput || {};
     const catTotals = {}, catPrice = {}, catItems = {};
     PROPOSAL_CATEGORIES.forEach(c => { catTotals[c.key] = 0; catPrice[c.key] = 0; catItems[c.key] = {}; });
     const matrix = [];
@@ -2941,9 +2942,31 @@
         matrix.push({ floorName: floor.name, rows: roomNames.map(name => ({ zoneName: name, counts: roomsMap[name] })) });
       }
     });
+    // Flat, project-level professional-services charges (shop drawings, KNX/ELV commissioning)
+    // — not tied to any room or system, so they don't belong in catTotals/catPrice/the matrix.
+    // Commissioning only makes sense (and is only offered in the modal) for a system group the
+    // project actually uses; shop-drawings' price comes from the catalog, commissioning's is
+    // typed in per project by the engineer, so it's taken as-is from the caller.
+    const hasKnx = PROPOSAL_CATEGORIES.some(c => c.group === 'knx' && catTotals[c.key] > 0);
+    const hasElv = PROPOSAL_CATEGORIES.some(c => c.group === 'elv' && catTotals[c.key] > 0);
+    const services = [];
+    if (svc.shopDrawings) {
+      const sd = catalogByCode['86881'];
+      const price = sd && sd.price ? (Number(sd.price) || 0) : 200;
+      services.push({ key: 'svcShopDrawings', price });
+      grandTotal += price;
+    }
+    if (hasKnx && svc.commissionKnx > 0) {
+      services.push({ key: 'svcCommissionKnx', price: svc.commissionKnx });
+      grandTotal += svc.commissionKnx;
+    }
+    if (hasElv && svc.commissionElv > 0) {
+      services.push({ key: 'svcCommissionElv', price: svc.commissionElv });
+      grandTotal += svc.commissionElv;
+    }
     const vat = grandTotal * 0.05;
     return {
-      clientName: clientName || '', lang: (lang === 'en' ? 'en' : 'ar'), catTotals, catPrice, catItems, matrix,
+      clientName: clientName || '', lang: (lang === 'en' ? 'en' : 'ar'), catTotals, catPrice, catItems, matrix, services,
       subtotal: grandTotal, vat, total: grandTotal + vat, date: new Date()
     };
   }
@@ -3051,6 +3074,7 @@
   .pr-table{margin:0 20mm;border-top:2px solid var(--navy2)}
   .pr-row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
   .pr-row.total{background:var(--navy2);color:#fff;font-weight:700;padding:14px 16px;border-radius:4px;margin-top:9px;font-size:16px;font-family:'Plus Jakarta Sans',sans-serif}
+  .pr-subhead{font-size:11px;letter-spacing:.1em;color:var(--gold);font-weight:800;margin:16px 0 2px;font-family:'Plus Jakarta Sans',sans-serif}
   .thanks{margin:18mm 20mm 0;padding:18px 20px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--gray);line-height:1.95}
   .thanks b{color:var(--navy2)}
 
@@ -3156,6 +3180,10 @@
           "currency": "ر.ع",
           "prEyebrow": "INVESTMENT SUMMARY",
           "prH1": "ملخص الأسعار",
+          "servicesTitle": "خدمات احترافية",
+          "svcShopDrawings": "مخططات التنفيذ (Shop Drawings)",
+          "svcCommissionKnx": "تشغيل وبرمجة نظام KNX (الإضاءة والتحكم)",
+          "svcCommissionElv": "تشغيل وبرمجة نظام ELV (الأمن والشبكات)",
           "subtotalLabel": "الإجمالي قبل الضريبة",
           "vatLabel": "ضريبة القيمة المضافة (5%)",
           "totalLabel": "الإجمالي شامل الضريبة",
@@ -3223,6 +3251,10 @@
           "currency": "OMR",
           "prEyebrow": "INVESTMENT SUMMARY",
           "prH1": "Price Summary",
+          "servicesTitle": "Professional Services",
+          "svcShopDrawings": "Detailed Shop Drawings",
+          "svcCommissionKnx": "KNX System Commissioning & Programming (Lighting & Control)",
+          "svcCommissionElv": "ELV System Commissioning & Programming (Security & Networks)",
           "subtotalLabel": "Subtotal (before VAT)",
           "vatLabel": "VAT (5%)",
           "totalLabel": "Total incl. VAT",
@@ -3258,7 +3290,7 @@
       </div>
       <div class="client-card">
         <div><div class="lbl en">${S.preparedFor}</div><div class="name">${propEsc(data.clientName || (data.lang === 'en' ? 'Client' : 'العميل'))}</div></div>
-        <div class="meta">${S.projectLabel}: ${propEsc(projectName)}<br>${S.dateLabel}: ${propEnDate(data.date)}</div>
+        <div class="meta">${S.dateLabel}: ${propEnDate(data.date)}</div>
       </div>
       <div class="cover-bottom">
         <span class="contact-footer"><b style="color:#fff">AMAN TECHNOLOGY LLC</b> · CR 1590328 · VAT OM1100531929<br>Muscat, Al Hail · +968 94475556</span>
@@ -3611,6 +3643,9 @@
     const hasPricing = data.subtotal > 0;
     const rows = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0 && data.catPrice[c.key] > 0)
       .map(c => `<div class="pr-row"><span>${propEsc(c.label[data.lang])}</span><span>${propMoney(data.catPrice[c.key])} ${S.currency}</span></div>`).join('');
+    const servicesRows = (data.services || []).length
+      ? `<div class="pr-subhead">${S.servicesTitle}</div>` + data.services.map(s => `<div class="pr-row"><span>${propEsc(S[s.key])}</span><span>${propMoney(s.price)} ${S.currency}</span></div>`).join('')
+      : '';
     return `
     <div class="sheet">
       <div class="pr-head">
@@ -3619,7 +3654,7 @@
         <h1>${S.prH1}</h1>
       </div>
       <div class="pr-table">
-        ${hasPricing ? rows + `
+        ${hasPricing ? rows + servicesRows + `
         <div class="pr-row"><span>${S.subtotalLabel}</span><span>${propMoney(data.subtotal)} ${S.currency}</span></div>
         <div class="pr-row"><span>${S.vatLabel}</span><span>${propMoney(data.vat)} ${S.currency}</span></div>
         <div class="pr-row total"><span>${S.totalLabel}</span><span>${propMoney(data.total)} ${S.currency}</span></div>` : `<div class="pr-row"><span>${S.noPricing}</span><span>—</span></div>`}
@@ -3667,6 +3702,20 @@
     }
     const input = $('#proposalClientName');
     input.value = '';
+    // Commissioning only makes sense for a system group the project actually uses, so its price
+    // field is only shown when that group has at least one placement — same test buildProposalData
+    // itself uses to decide whether to include the charge.
+    const usedGroups = new Set();
+    floors.forEach(f => (f.placements || []).forEach(p => {
+      const cat = proposalCategoryForCode(p.code);
+      const c = cat && PROPOSAL_CATEGORIES.find(x => x.key === cat);
+      if (c) usedGroups.add(c.group);
+    }));
+    $('#svcCommissionKnxWrap').style.display = usedGroups.has('knx') ? '' : 'none';
+    $('#svcCommissionElvWrap').style.display = usedGroups.has('elv') ? '' : 'none';
+    $('#svcShopDrawings').checked = false;
+    $('#svcCommissionKnx').value = '';
+    $('#svcCommissionElv').value = '';
     $('#proposalOverlay').classList.remove('hidden');
     setTimeout(() => input.focus(), 50);
   }
@@ -3687,7 +3736,12 @@
       : '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جارِ التجهيز…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">جارِ تجهيز العرض التقديمي…</body></html>';
     w.document.write(placeholder);
     const clientName = ($('#proposalClientName').value || '').trim();
-    const data = buildProposalData(clientName, lang);
+    const services = {
+      shopDrawings: !!$('#svcShopDrawings').checked,
+      commissionKnx: parseFloat($('#svcCommissionKnx').value) || 0,
+      commissionElv: parseFloat($('#svcCommissionElv').value) || 0
+    };
+    const data = buildProposalData(clientName, lang, services);
     const html = buildProposalHtml(data);
     w.document.open();
     w.document.write(html);

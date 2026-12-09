@@ -615,6 +615,19 @@
       <label><input type="radio" name="proposalLang" value="ar" checked> العربية</label>
       <label><input type="radio" name="proposalLang" value="en"> English</label>
     </div>
+    <div id="proposalServices" style="margin:4px 0 10px;display:flex;flex-direction:column;gap:9px">
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+        <input type="checkbox" id="svcShopDrawings"> مخططات التنفيذ Shop Drawings (200.000 ر.ع)
+      </label>
+      <div id="svcCommissionKnxWrap" style="display:none">
+        <label style="font-size:12.5px;display:block;margin-bottom:4px;color:var(--ink-2)">سعر تشغيل وبرمجة نظام KNX (ر.ع)</label>
+        <input type="number" id="svcCommissionKnx" placeholder="أدخل السعر" min="0" step="0.001" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px">
+      </div>
+      <div id="svcCommissionElvWrap" style="display:none">
+        <label style="font-size:12.5px;display:block;margin-bottom:4px;color:var(--ink-2)">سعر تشغيل وبرمجة نظام ELV (ر.ع)</label>
+        <input type="number" id="svcCommissionElv" placeholder="أدخل السعر" min="0" step="0.001" style="width:100%;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px">
+      </div>
+    </div>
     <div class="legend-actions">
       <button class="btn gold" id="btnProposalConfirm"><i class="fa-solid fa-file-invoice"></i> توليد العرض</button>
     </div>
