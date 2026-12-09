@@ -2961,7 +2961,14 @@
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
   @media print{
     body{background:#fff}
-    .sheet{box-shadow:none;margin:0 auto;page-break-after:always}
+    /* .pagewrap's padding is only for comfortable on-screen scrolling; left in place for
+       print it adds 30px before the first page and 80px after the last, which spills onto
+       an extra, mostly-blank trailing page since each .sheet already fills a full A4 page. */
+    .pagewrap{padding:0;max-width:none;margin:0}
+    /* min-height let a sheet grow past one page if its content ran long, with the overflow
+       spilling onto a new (nearly blank) page instead of being contained. A strict height
+       with overflow hidden guarantees exactly one page per .sheet. */
+    .sheet{height:297mm;min-height:0;overflow:hidden;box-shadow:none;margin:0 auto;page-break-after:always}
     .sheet:last-child{page-break-after:auto}
   }
   @page{size:A4;margin:0}`;
