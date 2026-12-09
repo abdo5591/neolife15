@@ -92,19 +92,26 @@ if ($method === 'GET') {
     $action = $_GET['action'] ?? 'list';
 
     if ($action === 'list') {
-        $stmt = $pdo->query('SELECT id, name, data, created_by, created_at, updated_by, updated_at, total FROM projects ORDER BY updated_at DESC');
+        // Deliberately NOT selecting `data` here — it holds each project's full floors +
+        // placements + base64 PDF source bytes (easily several MB per project), and this list
+        // only needs name/date/total. Pulling that column for every row just to list names was
+        // the main reason "الملفات السابقة" got slower as more projects piled up, made worse by
+        // the panel polling this same query every 7 seconds while it's open.
+        $stmt = $pdo->query('SELECT id, name, created_by, created_at, updated_by, updated_at, total FROM projects ORDER BY updated_at DESC');
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as &$row) {
             if ($row['total'] === null) {
-                // Backfill: project saved before the `total` column existed.
-                $total = projects_compute_total(json_decode($row['data'], true));
+                // Legacy row saved before the `total` column existed — backfill it once, by
+                // fetching only *this* project's data rather than everyone's.
+                $dstmt = $pdo->prepare('SELECT data FROM projects WHERE id = :id');
+                $dstmt->execute([':id' => $row['id']]);
+                $total = projects_compute_total(json_decode($dstmt->fetchColumn(), true));
                 $upd = $pdo->prepare('UPDATE projects SET total = :total WHERE id = :id');
                 $upd->execute([':total' => $total, ':id' => $row['id']]);
                 $row['total'] = $total;
             } else {
                 $row['total'] = (float)$row['total'];
             }
-            unset($row['data']);
         }
         unset($row);
         echo json_encode(['ok' => true, 'projects' => $rows]);

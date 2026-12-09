@@ -2040,6 +2040,7 @@
     } catch (e) { return { text: iso, today: false }; }
   }
   let projectsPollTimer = null;
+  let projectsListCache = []; // last list fetched from the server — filtered client-side by the search box, no re-fetch needed
   function toggleProjectsPanel() {
     if ($('#projectsPanel').classList.contains('hidden')) openProjectsPanel();
     else closeProjectsPanel();
@@ -2048,9 +2049,16 @@
     $('#projectsPanel').classList.remove('hidden');
     await refreshProjectsList();
     // "Live" updates — if a teammate saves while this is open, the list picks it up
-    // on its own without having to close and reopen the dropdown.
+    // on its own without having to close and reopen the dropdown. Silent: this is a
+    // background refresh, so it must not flash the loading spinner over the list every
+    // 7 seconds (and every poll is now cheap — see the `data`-less query in projects.php).
     clearInterval(projectsPollTimer);
-    projectsPollTimer = setInterval(refreshProjectsList, 7000);
+    projectsPollTimer = setInterval(() => refreshProjectsList(true), 7000);
+  }
+  function filterProjectsList(list, q) {
+    q = (q || '').trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(p => (p.name || '').toLowerCase().includes(q));
   }
   async function refreshProjectsList(silent) {
     const body = $('#projectsBody');
@@ -2060,7 +2068,8 @@
       if (res.status === 401) { body.innerHTML = '<div class="projects-error">انتهت الجلسة — يرجى تسجيل الدخول من جديد</div>'; return; }
       const result = await res.json();
       if (!res.ok || !result.ok) { if (!silent) body.innerHTML = '<div class="projects-error">تعذر التحميل</div>'; return; }
-      renderProjectsList(result.projects || []);
+      projectsListCache = result.projects || [];
+      renderProjectsList(filterProjectsList(projectsListCache, $('#projectsSearch').value));
     } catch (e) {
       if (!silent) body.innerHTML = '<div class="projects-error">تعذر الاتصال بالسيرفر</div>';
     }
@@ -2068,7 +2077,10 @@
   function renderProjectsList(list) {
     const body = $('#projectsBody');
     body.innerHTML = '';
-    if (!list.length) { body.innerHTML = '<div class="projects-empty">لا توجد مشاريع محفوظة بعد</div>'; return; }
+    if (!list.length) {
+      body.innerHTML = `<div class="projects-empty">${projectsListCache.length ? 'لا توجد نتائج مطابقة' : 'لا توجد مشاريع محفوظة بعد'}</div>`;
+      return;
+    }
     list.forEach(p => {
       const when = fmtProjectDate(p.updated_at);
       const card = el('div', 'projcard');
@@ -2239,6 +2251,7 @@
     $('#btnNewProject').addEventListener('click', startNewProject);
     $('#btnProjectsPanel').addEventListener('click', (e) => { e.stopPropagation(); toggleProjectsPanel(); });
     $('#closeProjectsPanel').addEventListener('click', closeProjectsPanel);
+    $('#projectsSearch').addEventListener('input', (e) => renderProjectsList(filterProjectsList(projectsListCache, e.target.value)));
     // Corner dropdown, not a modal — a click anywhere outside it (and outside its toggle
     // button) closes it, same feel as any other dropdown menu.
     document.addEventListener('click', (e) => {

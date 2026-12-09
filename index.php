@@ -231,6 +231,8 @@
   .projdrop-head h2{margin:0;font-size:15.5px}
   .projdrop-head .sub{font-size:11.5px;color:var(--ink-2);margin-top:3px}
   #projectsBody{overflow:auto;padding:4px 14px 14px;flex:1}
+  .projdrop-search{padding:0 18px 10px}
+  .projdrop-search input{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px}
   .projcard{background:#f8fafc;border:1px solid var(--border);border-radius:14px;padding:12px 14px;margin-bottom:10px;
     display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:background .15s,border-color .15s}
   .projcard:hover{background:#eff6ff;border-color:#bfdbfe}
@@ -553,6 +555,9 @@
       <div class="sub">محفوظة على السيرفر — لأي عضو بالفريق · تتحدث تلقائيًا</div>
     </div>
     <button class="panelClose" id="closeProjectsPanel"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <div class="projdrop-search">
+    <input id="projectsSearch" placeholder="بحث بالاسم…">
   </div>
   <div id="projectsBody"></div>
 </div>
