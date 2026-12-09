@@ -14,6 +14,17 @@ DirectoryIndex index.php index.html
   <FilesMatch "\.(png|jpg|jpeg|gif|svg|webp|ico|woff2?)$">
     Header set Cache-Control "public, max-age=2592000"
   </FilesMatch>
+  <!-- The product-photo bundles (bundles/img_bundle_*.json, ~50MB total) are pure data, not
+       app code — they only change when someone adds/updates catalog photos, and every fetch
+       of them already carries ?v=BUILD_V, which changes on every deploy and busts this cache
+       on its own. So unlike app.js/catalog.json above, these don't need to revalidate with the
+       server on every single page load: that revalidation round-trip (plus re-parsing 50MB of
+       JSON) was the main cause of "wait for the photos every time" on repeat visits. This more
+       specific rule (matched by filename, not path) overrides the generic *.json rule above for
+       just these 8 files. -->
+  <FilesMatch "^img_bundle_[0-9]+\.json$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
 </IfModule>
 
 <IfModule mod_expires.c>

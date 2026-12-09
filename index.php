@@ -65,6 +65,7 @@
   #markerTooltip .mt-name{font-weight:700;margin-bottom:2px}
   #markerTooltip .mt-code{color:#94a3b8;font-size:11px;margin-bottom:3px}
   #markerTooltip .mt-price{color:#4ade80;font-weight:600}
+  #markerTooltip .mt-acc{color:#fbbf24;font-weight:600;font-size:11px;margin-top:2px}
   .marker{cursor:grab;pointer-events:auto}
   .marker.dragging{cursor:grabbing}
   .marker.dragging circle:first-child{filter:brightness(1.25)}
@@ -74,6 +75,11 @@
   .marker .qtytext{font:700 10px sans-serif;fill:#0f172a;text-anchor:middle;dominant-baseline:central;pointer-events:none}
   @keyframes markerPulseGlow{0%{filter:drop-shadow(0 0 0px #2563eb)}50%{filter:drop-shadow(0 0 9px #2563eb)}100%{filter:drop-shadow(0 0 0px #2563eb)}}
   .marker.highlight{animation:markerPulseGlow 1.1s ease-out infinite}
+  /* A legend row's "+N accessories" note can cover several placements where only some of them
+     actually carry an accessory — pulsing all of them the same blue leaves no way to tell which
+     one. These get an amber pulse instead, so they stand out from their plain-blue neighbors. */
+  @keyframes markerPulseGlowAcc{0%{filter:drop-shadow(0 0 0px #d97706)}50%{filter:drop-shadow(0 0 10px #d97706)}100%{filter:drop-shadow(0 0 0px #d97706)}}
+  .marker.highlight.highlight-acc{animation:markerPulseGlowAcc 1.1s ease-out infinite}
 
   #zoomCtrl{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;background:#fff;border:1px solid var(--border);border-radius:9px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.08);z-index:5;transition:bottom .2s}
 

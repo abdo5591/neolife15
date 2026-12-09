@@ -990,10 +990,12 @@
   // ---------- marker hover tooltip (shows device specs without clicking) ----------
   function showMarkerTooltip(p, evt) {
     const c = catalogByCode[p.code] || { name: p.code, code: p.code, price: 0 };
+    const accQty = (p.accessories || []).reduce((s, a) => s + a.qty, 0);
     const tip = $('#markerTooltip');
     tip.innerHTML = `<div class="mt-name">${escapeHtml(c.name)}</div>
       <div class="mt-code">${escapeHtml(c.code)}</div>
-      <div class="mt-price">${money(c.price)}${p.qty > 1 ? ' × ' + p.qty : ''}</div>`;
+      <div class="mt-price">${money(c.price)}${p.qty > 1 ? ' × ' + p.qty : ''}</div>
+      ${accQty ? `<div class="mt-acc">+${accQty} accessories</div>` : ''}`;
     tip.classList.remove('hidden');
     positionTooltip(evt);
   }
@@ -1713,10 +1715,18 @@
     panY = visibleH / 2 - cy * pageNaturalH * zoom;
     applyTransform();
     updateMarkerScale();
-    document.querySelectorAll('#markerSvg .marker.highlight').forEach(g => g.classList.remove('highlight'));
+    document.querySelectorAll('#markerSvg .marker.highlight').forEach(g => g.classList.remove('highlight', 'highlight-acc'));
     const ids = new Set(matches.map(p => p.id));
+    // When this row's placements aren't all identical (some carry accessories, some don't —
+    // the whole reason the row shows a "+N accessories" note), a plain blue pulse on all of
+    // them is ambiguous: which pulsing marker is the one that actually has them? Give those
+    // specific placements their own amber pulse so they stand out from the rest of the group.
+    const accIds = new Set(matches.filter(p => (p.accessories || []).length).map(p => p.id));
     document.querySelectorAll('#markerSvg .marker').forEach(g => {
-      if (ids.has(g.dataset.pid)) g.classList.add('highlight');
+      if (ids.has(g.dataset.pid)) {
+        g.classList.add('highlight');
+        if (accIds.has(g.dataset.pid)) g.classList.add('highlight-acc');
+      }
     });
   }
   function legendAsText(tabId) {
