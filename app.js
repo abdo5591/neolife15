@@ -175,6 +175,37 @@
     list.appendChild(frag);
   }
 
+  // ---------- accessories (per-placement, picked from the "ACCESSORIES" system) ----------
+  // Looked up live by label every time (not a fixed id) so it always tracks whatever system the
+  // user has named "ACCESSORIES" from the Customize screen — no hardcoded id to keep in sync.
+  function accessorySystemCodes() {
+    for (const g of (systemsData.groups || [])) {
+      for (const s of (g.systems || [])) {
+        if ((s.label_ar || '').trim().toLowerCase() === 'accessories') return s.codes || [];
+      }
+    }
+    return null; // null = no such system configured yet (vs. [] = configured but empty)
+  }
+  function renderAccessoryPickerList(filterText, targetListEl, onPick) {
+    const codes = accessorySystemCodes();
+    const list = targetListEl;
+    const emptyNote = $('#accessoryEmptyNote');
+    if (codes === null) {
+      list.innerHTML = '';
+      if (emptyNote) emptyNote.classList.remove('hidden');
+      return;
+    }
+    if (emptyNote) emptyNote.classList.add('hidden');
+    const q = (filterText || '').trim().toLowerCase();
+    let items = codes.map(code => catalogByCode[code]).filter(Boolean);
+    if (q) items = items.filter(c => catalogItemMatches(c, q));
+    list.innerHTML = '';
+    if (!items.length) { list.innerHTML = '<div id="catEmpty">No matching accessories</div>'; return; }
+    const frag = document.createDocumentFragment();
+    items.forEach(c => frag.appendChild(buildCatItem(c, onPick)));
+    list.appendChild(frag);
+  }
+
   // ---------- marker-type icons (same marker symbols used for devices on the plan) ----------
   // A top-level group ("التحكم والإضاءة"...) picks from the small generic DEVICE_TYPES set (just a
   // rough label badge — uniqueness doesn't matter there, there are only 2-3 of them).
@@ -1436,13 +1467,15 @@
     $('#qtyVal').textContent = placement.qty;
     $('#popupMain').classList.remove('hidden');
     $('#popupReplace').classList.add('hidden');
+    $('#popupAccessory').classList.add('hidden');
     $('#popupOverlay').classList.remove('hidden');
+    renderAccessoriesList(placement);
 
-    $('#qtyMinus').onclick = () => { placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); };
-    $('#qtyPlus').onclick = () => { placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); };
+    $('#qtyMinus').onclick = () => { placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
+    $('#qtyPlus').onclick = () => { placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
     $('#btnDelete').onclick = () => {
       floor.placements = floor.placements.filter(p => p.id !== placement.id);
-      closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave();
+      closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
     };
     $('#btnReplace').onclick = () => {
       $('#popupMain').classList.add('hidden');
@@ -1450,25 +1483,89 @@
       $('#replaceSearch').value = '';
       renderCatalogList('', $('#replaceList'), (newC) => {
         placement.code = newC.code;
-        closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave();
+        closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
       });
       $('#replaceSearch').oninput = (e) => renderCatalogList(e.target.value, $('#replaceList'), (newC) => {
         placement.code = newC.code;
-        closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave();
+        closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
       });
     };
+    $('#btnAddAccessory').onclick = () => {
+      $('#popupMain').classList.add('hidden');
+      $('#popupAccessory').classList.remove('hidden');
+      $('#accessorySearch').value = '';
+      const pick = (newC) => {
+        if (!placement.accessories) placement.accessories = [];
+        const existing = placement.accessories.find(a => a.code === newC.code);
+        if (existing) existing.qty += 1;
+        else placement.accessories.push({ code: newC.code, qty: 1 });
+        $('#popupAccessory').classList.add('hidden');
+        $('#popupMain').classList.remove('hidden');
+        renderAccessoriesList(placement);
+        scheduleDraftSave(); refreshLegendIfOpen();
+      };
+      renderAccessoryPickerList('', $('#accessoryList'), pick);
+      $('#accessorySearch').oninput = (e) => renderAccessoryPickerList(e.target.value, $('#accessoryList'), pick);
+    };
+  }
+  // Renders the list of accessories currently attached to this one placement (not a catalog-wide
+  // thing — each placed device keeps its own accessories array), each with its own qty stepper
+  // and a remove button; hides the whole section when there are none.
+  function renderAccessoriesList(placement) {
+    const wrap = $('#dpAccessoriesWrap');
+    const list = $('#dpAccessoriesList');
+    const accs = placement.accessories || [];
+    if (!accs.length) { wrap.classList.add('hidden'); list.innerHTML = ''; return; }
+    wrap.classList.remove('hidden');
+    list.innerHTML = '';
+    accs.forEach((a) => {
+      const c = catalogByCode[a.code] || { name: a.code, code: a.code };
+      const row = el('div', 'dp-accessory-row');
+      row.innerHTML = `${imgTag(c.image, 'accimg')}
+        <div class="meta"><div class="pname">${escapeHtml(c.name)}</div><div class="pcode">${escapeHtml(c.code)}</div></div>
+        <div class="qtystepper">
+          <button class="accMinus">−</button>
+          <span class="accQty">${a.qty}</span>
+          <button class="accPlus">+</button>
+        </div>
+        <button class="removeAcc" title="Remove"><i class="fa-solid fa-xmark"></i></button>`;
+      row.querySelector('.accMinus').onclick = () => {
+        a.qty = Math.max(1, a.qty - 1);
+        row.querySelector('.accQty').textContent = a.qty;
+        scheduleDraftSave(); refreshLegendIfOpen();
+      };
+      row.querySelector('.accPlus').onclick = () => {
+        a.qty += 1;
+        row.querySelector('.accQty').textContent = a.qty;
+        scheduleDraftSave(); refreshLegendIfOpen();
+      };
+      row.querySelector('.removeAcc').onclick = () => {
+        placement.accessories = accs.filter(x => x !== a);
+        renderAccessoriesList(placement);
+        scheduleDraftSave(); refreshLegendIfOpen();
+      };
+      list.appendChild(row);
+    });
   }
   function closePopup() { $('#popupOverlay').classList.add('hidden'); selectedMarkerId = null; }
 
   // ---------- legend ----------
+  // code -> qty, folding in every attached accessory's own code — so a PDU attached to 3
+  // cameras and also placed on its own elsewhere sums to one correct total line for Daftra.
   function aggregateAllFloors() {
-    const totals = {}; // code -> qty
-    floors.forEach(f => f.placements.forEach(p => { totals[p.code] = (totals[p.code] || 0) + p.qty; }));
+    const totals = {};
+    floors.forEach(f => f.placements.forEach(p => {
+      totals[p.code] = (totals[p.code] || 0) + p.qty;
+      (p.accessories || []).forEach(a => { totals[a.code] = (totals[a.code] || 0) + a.qty; });
+    }));
     return totals;
   }
   function aggregateFloor(floor) {
     const totals = {};
-    floor.placements.forEach(p => { totals[p.code] = (totals[p.code] || 0) + p.qty; });
+    floor.placements.forEach(p => {
+      totals[p.code] = (totals[p.code] || 0) + p.qty;
+      (p.accessories || []).forEach(a => { totals[a.code] = (totals[a.code] || 0) + a.qty; });
+    });
     return totals;
   }
 
@@ -1538,13 +1635,14 @@
   // Groups a floor's placements by (code, room/zone), using the already-existing zoneForPoint()
   // lookup — a placement that doesn't land inside any drawn zone gets '' (shown as "-").
   function aggregateFloorByZoneRows(floor) {
-    const totals = {}; // `${code}||${zoneName}` -> {code, zoneName, qty}
+    const totals = {}; // `${code}||${zoneName}` -> {code, zoneName, qty, accessoriesQty}
     floor.placements.forEach(p => {
       const z = zoneForPoint(floor, p.x, p.y);
       const zoneName = z ? z.name : '';
       const key = p.code + '||' + zoneName;
-      if (!totals[key]) totals[key] = { code: p.code, zoneName, qty: 0 };
+      if (!totals[key]) totals[key] = { code: p.code, zoneName, qty: 0, accessoriesQty: 0 };
       totals[key].qty += p.qty;
+      totals[key].accessoriesQty += (p.accessories || []).reduce((s, a) => s + a.qty, 0);
     });
     return Object.values(totals);
   }
@@ -1556,14 +1654,14 @@
     if (tabId === 'all') {
       floors.forEach(f => {
         aggregateFloorByZoneRows(f).forEach(r => {
-          rows.push({ code: r.code, qty: r.qty, location: `${f.name} — ${r.zoneName || '-'}`, c: catalogByCode[r.code], floorId: f.id, zoneName: r.zoneName });
+          rows.push({ code: r.code, qty: r.qty, accessoriesQty: r.accessoriesQty, location: `${f.name} — ${r.zoneName || '-'}`, c: catalogByCode[r.code], floorId: f.id, zoneName: r.zoneName });
         });
       });
     } else {
       const floor = floors.find(f => f.id === tabId);
       if (floor) {
         aggregateFloorByZoneRows(floor).forEach(r => {
-          rows.push({ code: r.code, qty: r.qty, location: r.zoneName || '-', c: catalogByCode[r.code], floorId: floor.id, zoneName: r.zoneName });
+          rows.push({ code: r.code, qty: r.qty, accessoriesQty: r.accessoriesQty, location: r.zoneName || '-', c: catalogByCode[r.code], floorId: floor.id, zoneName: r.zoneName });
         });
       }
     }
@@ -1587,7 +1685,7 @@
         <td>${imgTag(r.c ? r.c.image : null)}</td>
         <td>${escapeHtml(name)}</td>
         <td>${escapeHtml(r.code)}</td>
-        <td><b>${r.qty}</b></td>
+        <td><b>${r.qty}</b>${r.accessoriesQty ? `<span class="legend-acc-badge">+${r.accessoriesQty} accessories</span>` : ''}</td>
         <td>${escapeHtml(r.location)}</td>`;
       tr.addEventListener('click', () => highlightLegendRow(r.floorId, r.code, r.zoneName));
       tbody.appendChild(tr);
@@ -1626,7 +1724,10 @@
     const label = tabId === 'all' ? 'All Floors (combined)' : (floors.find(f => f.id === tabId)?.name || tabId);
     let out = `${$('#projectName').value || 'Project'} — ${label}\n`;
     out += '='.repeat(out.length) + '\n';
-    rows.forEach(r => { out += `${(r.c ? r.c.name : r.code).padEnd(55)}  ${r.code.padEnd(22)}  qty ${String(r.qty).padEnd(5)}  ${r.location}\n`; });
+    rows.forEach(r => {
+      const qtyStr = r.accessoriesQty ? `${r.qty} (+${r.accessoriesQty} accessories)` : String(r.qty);
+      out += `${(r.c ? r.c.name : r.code).padEnd(55)}  ${r.code.padEnd(22)}  qty ${qtyStr.padEnd(22)}  ${r.location}\n`;
+    });
     return out;
   }
   function legendAsHtml() {
@@ -1634,6 +1735,7 @@
     <style>body{font-family:Arial,sans-serif;margin:30px;color:#0f172a}h1{font-size:20px}h2{font-size:15px;margin-top:34px;border-bottom:2px solid #e2e8f0;padding-bottom:6px}
     table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #e2e8f0;padding:6px 10px;text-align:left;font-size:13px}
     th{color:#64748b;text-transform:uppercase;font-size:11px}img{width:36px;height:36px;object-fit:cover;border-radius:6px;background:#f1f5f9}
+    .accbadge{color:#d97706;font-weight:600;font-size:11.5px;margin-inline-start:6px;white-space:nowrap}
     @media print{h2{page-break-before:always}}</style></head><body>
     <h1>${escapeHtml($('#projectName').value || 'Project')} — Device Legend</h1>`;
     const sections = [...floors.map(f => f.id), 'all'];
@@ -1643,7 +1745,7 @@
       const label = tabId === 'all' ? 'All Floors (combined)' : floors.find(f => f.id === tabId).name;
       html += `<h2>${escapeHtml(label)}</h2><table><thead><tr><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead><tbody>`;
       rows.forEach(r => {
-        html += `<tr><td>${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td><td>${escapeHtml(r.c ? r.c.name : r.code)}</td><td>${escapeHtml(r.code)}</td><td>${r.qty}</td><td>${escapeHtml(r.location)}</td></tr>`;
+        html += `<tr><td>${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td><td>${escapeHtml(r.c ? r.c.name : r.code)}</td><td>${escapeHtml(r.code)}</td><td>${r.qty}${r.accessoriesQty ? `<span class="accbadge">+${r.accessoriesQty} accessories</span>` : ''}</td><td>${escapeHtml(r.location)}</td></tr>`;
       });
       html += '</tbody></table>';
     });
@@ -1664,7 +1766,7 @@
         <td class="imgcell">${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td>
         <td>${escapeHtml(name)}</td>
         <td>${escapeHtml(r.code)}</td>
-        <td><b>${r.qty}</b></td>
+        <td><b>${r.qty}</b>${r.accessoriesQty ? `<span style="color:#d97706;font-weight:600;font-size:10px;margin-inline-start:5px;white-space:nowrap">+${r.accessoriesQty} accessories</span>` : ''}</td>
         <td>${escapeHtml(r.location)}</td>
       </tr>`;
     });
@@ -2139,6 +2241,7 @@
     $('#closePopup').addEventListener('click', closePopup);
     $('#popupOverlay').addEventListener('click', (e) => { if (e.target.id === 'popupOverlay') closePopup(); });
     $('#btnCancelReplace').addEventListener('click', () => { $('#popupReplace').classList.add('hidden'); $('#popupMain').classList.remove('hidden'); });
+    $('#btnCancelAccessory').addEventListener('click', () => { $('#popupAccessory').classList.add('hidden'); $('#popupMain').classList.remove('hidden'); });
 
     $('#btnLegend').addEventListener('click', toggleLegendPanel);
     $('#closeLegend').addEventListener('click', closeLegendPanel);

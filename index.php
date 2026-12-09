@@ -161,6 +161,23 @@
   #replaceSearch{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
   #replaceList{max-height:260px;overflow-y:auto}
 
+  /* ---- Accessories inside popup ---- */
+  #accessorySearch{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
+  #accessoryList{max-height:260px;overflow-y:auto}
+  .dp-accessories-wrap{margin:10px 0 2px;border-top:1px solid var(--border);padding-top:10px}
+  .dp-accessories-head{font-size:11px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px}
+  .dp-accessory-row{display:flex;align-items:center;gap:8px;padding:5px 0}
+  .dp-accessory-row img,.dp-accessory-row .noimg{width:30px;height:30px;border-radius:6px;object-fit:cover;background:#f1f5f9;flex:0 0 auto}
+  .dp-accessory-row .noimg{display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:13px}
+  .dp-accessory-row .meta{flex:1;min-width:0}
+  .dp-accessory-row .pname{font-size:12.5px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .dp-accessory-row .pcode{font-size:10.5px;color:var(--ink-2)}
+  .dp-accessory-row .qtystepper button{width:26px;height:26px;font-size:13px}
+  .dp-accessory-row .qtystepper span{width:28px;font-size:12.5px}
+  .dp-accessory-row .removeAcc{border:none;background:none;color:var(--ink-2);width:24px;height:24px;border-radius:999px}
+  .dp-accessory-row .removeAcc:hover{background:#fee2e2;color:var(--danger)}
+  .legend-acc-badge{color:var(--warn);font-weight:600;font-size:11.5px;margin-inline-start:6px;white-space:nowrap}
+
   /* ---- Legend / CSV modal ---- */
   .bigmodal{width:720px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column;position:relative;padding:22px}
   .bigmodal h2{margin:0 0 4px;font-size:18px}
@@ -486,9 +503,16 @@
           <button id="qtyPlus">+</button>
         </div>
       </div>
+      <div id="dpAccessoriesWrap" class="dp-accessories-wrap hidden">
+        <div class="dp-accessories-head">Accessories</div>
+        <div id="dpAccessoriesList"></div>
+      </div>
       <div class="dp-actions">
         <button class="btn ghost" id="btnReplace"><i class="fa-solid fa-right-left"></i> Replace</button>
         <button class="btn danger" id="btnDelete"><i class="fa-solid fa-trash"></i> Delete</button>
+      </div>
+      <div class="dp-actions" style="margin-top:8px">
+        <button class="btn ghost" id="btnAddAccessory"><i class="fa-solid fa-plus"></i> Add Accessories</button>
       </div>
     </div>
     <div id="popupReplace" class="hidden">
@@ -497,6 +521,17 @@
       <div id="replaceList"></div>
       <div class="dp-actions" style="margin-top:10px">
         <button class="btn ghost" id="btnCancelReplace">Cancel</button>
+      </div>
+    </div>
+    <div id="popupAccessory" class="hidden">
+      <div class="sechead" style="padding-left:0">Add accessory</div>
+      <input id="accessorySearch" placeholder="Search accessories…">
+      <div id="accessoryList"></div>
+      <div id="accessoryEmptyNote" class="hidden" style="font-size:12.5px;color:var(--ink-2);padding:14px 2px">
+        No "ACCESSORIES" group is set up yet. Add one from the Customize screen first.
+      </div>
+      <div class="dp-actions" style="margin-top:10px">
+        <button class="btn ghost" id="btnCancelAccessory">Cancel</button>
       </div>
     </div>
   </div>
