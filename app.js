@@ -1641,6 +1641,22 @@
   }
 
   let legendActiveTab = 'all';
+  // Engineer-entered prices for the two "COMMISSIONING - PROGRAMMING - INSTALLATION" quotation
+  // lines (same Daftra product, code 000002, used twice with its own price each time: once after
+  // the Control & Lighting system's items, once after Security & Networks'). Persisted with the
+  // project like everything else; not catalog items, so there's no price to pull automatically.
+  let commissioningPrices = { lighting: '', security: '' };
+  const COMMISSIONING_DAFTRA_CODE = '000002';
+  const SHOP_DRAWINGS_CODE = '86881'; // DETAILED SHOP DRAWINGS — real catalog item, always-mandatory last line
+  // Finds a top-level system group by its Arabic label (live systemsData, not the committed
+  // baseline file — Customize-screen edits only exist in the live config fetched at runtime).
+  function groupIndexByLabelAr(label) {
+    const groups = (systemsData && systemsData.groups) || [];
+    for (let gi = 0; gi < groups.length; gi++) {
+      if ((groups[gi].label_ar || '').trim() === label) return gi;
+    }
+    return -1;
+  }
   function openLegend() {
     if (!floors.length) { toast('Add a floor plan first'); return; }
     if (!legendActiveTab || (legendActiveTab !== 'all' && !floors.find(f => f.id === legendActiveTab))) {
@@ -1744,11 +1760,12 @@
   }
   function renderLegendBody() {
     const rows = legendRowsFor(legendActiveTab);
+    const isAll = legendActiveTab === 'all';
     const body = $('#legendBody');
     body.innerHTML = '';
-    if (!rows.length) { body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--ink-2)">No devices placed yet.</div>'; return; }
+    if (!rows.length && !isAll) { body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--ink-2)">No devices placed yet.</div>'; return; }
     const table = el('table', 'legend');
-    table.innerHTML = '<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead>';
+    table.innerHTML = `<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th>${isAll ? '<th>السعر</th>' : ''}</tr></thead>`;
     const tbody = el('tbody');
     rows.forEach(r => {
       const name = r.c ? r.c.name : r.code;
@@ -1761,10 +1778,49 @@
         <td>${escapeHtml(name)}</td>
         <td>${escapeHtml(r.code)}</td>
         <td><b>${r.qty}</b>${r.accessoriesQty ? `<span class="legend-acc-badge">+${r.accessoriesQty} accessories</span>` : ''}</td>
-        <td>${escapeHtml(r.location)}</td>`;
+        <td>${escapeHtml(r.location)}</td>${isAll ? '<td></td>' : ''}`;
       tr.addEventListener('click', () => highlightLegendRow(r.floorId, r.code, r.zoneName));
       tbody.appendChild(tr);
     });
+    // Fixed quotation lines — not placements, so they're appended here rather than mixed into the
+    // sortable rows above; only shown in the combined "All Floors" tab, matching the CSV export.
+    if (isAll) {
+      const totals = aggregateAllFloors();
+      const lightingGi = groupIndexByLabelAr('التحكم والإضاءة');
+      const securityGi = groupIndexByLabelAr('الأمن والشبكات');
+      const hasLighting = lightingGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === lightingGi);
+      const hasSecurity = securityGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === securityGi);
+      const fixedRow = (label, note, codeCell, priceCell) => {
+        const tr = el('tr', 'legend-row legend-fixed-row');
+        tr.innerHTML = `
+          <td class="symcell"><i class="fa-solid fa-thumbtack"></i></td>
+          <td></td>
+          <td><b>${escapeHtml(label)}</b><div style="font-size:11px;color:var(--ink-2)">${escapeHtml(note)}</div></td>
+          <td>${escapeHtml(codeCell)}</td>
+          <td><b>1</b></td>
+          <td>بند ثابت</td>
+          <td>${priceCell}</td>`;
+        tbody.appendChild(tr);
+        return tr;
+      };
+      if (hasLighting) {
+        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام التحكم والإضاءة', COMMISSIONING_DAFTRA_CODE,
+          `<input type="text" class="commissioning-price-input" data-key="lighting" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.lighting || '')}">`);
+        tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
+          commissioningPrices.lighting = e.target.value;
+          scheduleDraftSave();
+        });
+      }
+      if (hasSecurity) {
+        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام الأمن والشبكات', COMMISSIONING_DAFTRA_CODE,
+          `<input type="text" class="commissioning-price-input" data-key="security" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.security || '')}">`);
+        tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
+          commissioningPrices.security = e.target.value;
+          scheduleDraftSave();
+        });
+      }
+      fixedRow('DETAILED SHOP DRAWINGS', 'بند إجباري — آخر القائمة', SHOP_DRAWINGS_CODE, '200 <span style="opacity:.7">(خصم 100%)</span>');
+    }
     table.appendChild(tbody);
     body.appendChild(table);
   }
@@ -1984,14 +2040,44 @@
     }
     return [Infinity, Infinity, Infinity];
   }
-  function csvText() {
+  // Builds the quotation rows in order: ordinary placed codes (sorted by live system/Customize
+  // order), with the two fixed "COMMISSIONING" lines spliced in right after the last item of each
+  // relevant system group (only when that group actually has items), and DETAILED SHOP DRAWINGS
+  // always appended as the final, mandatory line — ignoring any manual placement of it on a floor.
+  function quotationRows() {
     const totals = aggregateAllFloors();
+    delete totals[SHOP_DRAWINGS_CODE];
     const codes = Object.keys(totals);
     codes.sort((a, b) => {
       const ka = systemOrderKey(a), kb = systemOrderKey(b);
       return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
     });
-    return codes.map(code => `${code}\t${totals[code]}`).join('\n');
+    const lightingGi = groupIndexByLabelAr('التحكم والإضاءة');
+    const securityGi = groupIndexByLabelAr('الأمن والشبكات');
+    const hasLighting = lightingGi !== -1 && codes.some(c => systemOrderKey(c)[0] === lightingGi);
+    const hasSecurity = securityGi !== -1 && codes.some(c => systemOrderKey(c)[0] === securityGi);
+    const commissioningRow = (price) => ({ code: COMMISSIONING_DAFTRA_CODE, qty: 1, price: price || '' });
+
+    const rows = [];
+    let lightingDone = false, securityDone = false, lastGi = null;
+    codes.forEach(code => {
+      const gi = systemOrderKey(code)[0];
+      if (hasLighting && !lightingDone && lastGi === lightingGi && gi !== lightingGi) {
+        rows.push(commissioningRow(commissioningPrices.lighting)); lightingDone = true;
+      }
+      if (hasSecurity && !securityDone && lastGi === securityGi && gi !== securityGi) {
+        rows.push(commissioningRow(commissioningPrices.security)); securityDone = true;
+      }
+      rows.push({ code, qty: totals[code], price: '' });
+      lastGi = gi;
+    });
+    if (hasLighting && !lightingDone) rows.push(commissioningRow(commissioningPrices.lighting));
+    if (hasSecurity && !securityDone) rows.push(commissioningRow(commissioningPrices.security));
+    rows.push({ code: SHOP_DRAWINGS_CODE, qty: 1, price: '200' });
+    return rows;
+  }
+  function csvText() {
+    return quotationRows().map(r => `${r.code}\t${r.qty}\t${r.price}`).join('\n');
   }
   function openCsv() {
     $('#csvOut').value = csvText();
@@ -2038,6 +2124,7 @@
       name: $('#projectName').value || 'Untitled Project',
       sources: srcPayload,
       floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })),
+      commissioningPrices,
     };
   }
   function applyProjectPayload(payload) {
@@ -2052,6 +2139,7 @@
       (f.zones || []).forEach(z => { const zn = parseInt((z.id || 'z0').slice(1)); if (zn > zoneCounter) zoneCounter = zn; });
       return f;
     });
+    commissioningPrices = Object.assign({ lighting: '', security: '' }, payload.commissioningPrices || {});
     $('#projectName').value = payload.name || 'Untitled Project';
     renderFloorTabs();
     if (floors.length) {
@@ -2084,6 +2172,7 @@
     sources = {}; floors = []; srcCounter = 0; floorCounter = 0; currentFloorId = null;
     currentServerProjectId = null;
     selectedZoneIds = new Set(); selectedMarkerId = null;
+    commissioningPrices = { lighting: '', security: '' };
     closeLegendPanel();
     $('#projectName').value = 'Untitled Project';
     renderFloorTabs();
@@ -2234,6 +2323,7 @@
         name: ($('#projectName') && $('#projectName').value) || 'Untitled Project',
         sources: Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.bytes])),
         floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })),
+        commissioningPrices,
         savedAt: Date.now(),
       };
       await new Promise((resolve, reject) => {
@@ -2271,6 +2361,7 @@
       (f.zones || []).forEach(z => { const zn = parseInt((z.id || 'z0').slice(1)); if (zn > zoneCounter) zoneCounter = zn; });
       return f;
     });
+    commissioningPrices = Object.assign({ lighting: '', security: '' }, payload.commissioningPrices || {});
     if ($('#projectName')) $('#projectName').value = payload.name || 'Untitled Project';
     renderFloorTabs();
     if (floors.length) {

@@ -188,6 +188,10 @@
   .dp-accessory-row .removeAcc{border:none;background:none;color:var(--ink-2);width:24px;height:24px;border-radius:999px}
   .dp-accessory-row .removeAcc:hover{background:#fee2e2;color:var(--danger)}
   .legend-acc-badge{color:var(--warn);font-weight:600;font-size:11.5px;margin-inline-start:6px;white-space:nowrap}
+  .legend-fixed-row{background:#fffbeb;cursor:default}
+  .legend-fixed-row:hover{background:#fffbeb}
+  .legend-fixed-row .symcell i{color:var(--warn);font-size:15px}
+  .commissioning-price-input{width:84px;padding:4px 6px;font-size:12.5px;border:1px solid var(--border);border-radius:6px}
 
   /* ---- Legend / CSV modal ---- */
   .bigmodal{width:720px;max-width:94vw;max-height:86vh;display:flex;flex-direction:column;position:relative;padding:22px}
