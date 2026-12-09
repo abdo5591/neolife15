@@ -2647,10 +2647,14 @@
   // Walks every floor's placements, resolves each to a category + room (via zoneForPoint,
   // the same lookup the legend uses), and totals everything project-wide.
   function buildProposalData(clientName) {
-    const catTotals = {}, catPrice = {};
-    PROPOSAL_CATEGORIES.forEach(c => { catTotals[c.key] = 0; catPrice[c.key] = 0; });
+    const catTotals = {}, catPrice = {}, catItems = {};
+    PROPOSAL_CATEGORIES.forEach(c => { catTotals[c.key] = 0; catPrice[c.key] = 0; catItems[c.key] = {}; });
     const matrix = [];
     let grandTotal = 0;
+    const addItem = (cat, code, qty, price, name) => {
+      if (!catItems[cat][code]) catItems[cat][code] = { code, name, price, qty: 0 };
+      catItems[cat][code].qty += qty;
+    };
     floors.forEach(floor => {
       const roomsMap = {};
       const zoneOrder = (floor.zones || []).map(z => z.name);
@@ -2662,6 +2666,7 @@
           catTotals[cat] += p.qty;
           catPrice[cat] += price * p.qty;
           grandTotal += price * p.qty;
+          addItem(cat, p.code, p.qty, price, c ? c.name : p.code);
           const z = zoneForPoint(floor, p.x, p.y);
           const zoneName = z ? z.name : 'غير مخصص';
           if (!roomsMap[zoneName]) roomsMap[zoneName] = {};
@@ -2678,6 +2683,7 @@
           const accPrice = ac && ac.price ? (Number(ac.price) || 0) : 0;
           catPrice[accCat] += accPrice * a.qty;
           grandTotal += accPrice * a.qty;
+          addItem(accCat, a.code, a.qty, accPrice, ac ? ac.name : a.code);
         });
       });
       const roomNames = Object.keys(roomsMap).sort((a, b) => {
@@ -2693,7 +2699,7 @@
     });
     const vat = grandTotal * 0.05;
     return {
-      clientName: clientName || '', catTotals, catPrice, matrix,
+      clientName: clientName || '', catTotals, catPrice, catItems, matrix,
       subtotal: grandTotal, vat, total: grandTotal + vat, date: new Date()
     };
   }
@@ -3037,6 +3043,100 @@
     });
   }
 
+
+  // Short, client-friendly selling points per category — shown on that category's own
+  // "System Detail" infographic page, which is only generated for categories actually
+  // used in this project (buildProposalHtml filters by catTotals > 0).
+  const PROPOSAL_BULLETS = {
+    "lighting": [
+        "تحكم فوري بالإضاءة من الجوال أو المفاتيح اللمسية الذكية",
+        "مشاهد إضاءة جاهزة لكل وقت ومزاج (استقبال، سهرة، نوم)",
+        "جدولة تلقائية حسب أوقات الشروق والغروب"
+    ],
+    "fans_heaters": [
+        "تشغيل وإيقاف المراوح والسخانات عن بُعد دون الحاجة لمفتاح يدوي",
+        "جدولة تلقائية لأوقات التشغيل حسب الاستخدام اليومي",
+        "دمجها ضمن مشاهد التحكم العامة للمنزل"
+    ],
+    "curtains": [
+        "فتح وإغلاق الستائر آليًا من الجوال أو بجدول زمني",
+        "تزامن مع مشاهد الإضاءة (مثل مشهد السينما أو الاستيقاظ)",
+        "تحكم صوتي عبر المساعدات الذكية"
+    ],
+    "ac": [
+        "ضبط درجة حرارة كل غرفة عن بُعد من الجوال",
+        "جدولة تشغيل التكييف قبل الوصول للمنزل",
+        "توفير في استهلاك الطاقة عبر برمجة أوقات التشغيل"
+    ],
+    "motion": [
+        "تشغيل الإضاءة تلقائيًا عند دخول أي شخص للغرفة",
+        "إنذار فوري عند كشف حركة غير متوقعة أو تسرّب غاز/دخان",
+        "إشعار مباشر على الجوال لحظة وقوع الحدث"
+    ],
+    "lock": [
+        "فتح الباب بالبصمة أو الرمز أو من الجوال عن بُعد",
+        "سجل دخول وخروج لكل أفراد المنزل",
+        "إشعار فوري عند كل عملية فتح للباب"
+    ],
+    "gate": [
+        "فتح وإغلاق البوابة الرئيسية من الجوال دون النزول من السيارة",
+        "صلاحيات مؤقتة لضيف أو عامل توصيل",
+        "تكامل مع نظام المراقبة لرؤية من أمام البوابة"
+    ],
+    "screens": [
+        "شاشة تحكم مركزية واحدة لكل أنظمة المنزل الذكي",
+        "تخصيص مشاهد جاهزة بلمسة واحدة",
+        "واجهة سهلة لكل أفراد العائلة"
+    ],
+    "surveillance": [
+        "مشاهدة مباشرة لكل زوايا المنزل من الجوال أينما كنت",
+        "تسجيل مستمر مع إمكانية الرجوع للأحداث السابقة",
+        "رؤية ليلية وكشف حركة لحماية على مدار الساعة"
+    ],
+    "intercom": [
+        "رؤية ومحادثة الزائر عند الباب قبل فتحه",
+        "الرد على المكالمة من الجوال حتى خارج المنزل",
+        "فتح الباب للزائر عن بُعد مباشرة من المكالمة"
+    ],
+    "wifi": [
+        "تغطية واي فاي قوية ومتصلة في كل أرجاء المنزل",
+        "شبكة موحدة تنتقل معك بين الغرف دون انقطاع",
+        "أساس تشغيل موثوق لبقية الأنظمة الذكية"
+    ],
+    "sound": [
+        "بث الموسيقى في أي غرفة أو في كل المنزل معًا",
+        "تحكم كامل بالصوت من الجوال",
+        "أجواء صوتية مناسبة لكل مناسبة"
+    ]
+};
+
+  function proposalSystemDetailPages(data) {
+    return PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0).map(c => {
+      const items = Object.values(data.catItems[c.key] || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      const bullets = (PROPOSAL_BULLETS[c.key] || []).map(b => `
+      <div class="sd-bullet"><span class="chk">✓</span>${propEsc(b)}</div>`).join('');
+      const rows = items.map(it => `
+          <tr><td class="en">${propEsc(it.name)}</td><td class="en">${propEsc(it.code)}</td><td>${it.qty}</td><td>${it.price ? propMoney(it.price) : '—'}</td><td>${it.price ? propMoney(it.price * it.qty) : '—'}</td></tr>`).join('');
+      const totalPrice = data.catPrice[c.key] || 0;
+      return `
+    <div class="sheet">
+      <div class="sd-hero">
+        <div class="ic"><svg viewBox="0 0 24 24">${c.icon}</svg></div>
+        <div><h2>${propEsc(c.label)}</h2><div class="meta en">${data.catTotals[c.key]} DEVICES / POINTS</div></div>
+      </div>
+      <div class="sd-body">
+        ${bullets}
+        <table class="devtbl">
+          <thead><tr><th>الجهاز</th><th class="en">CODE</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        ${totalPrice > 0 ? `<div class="sd-total">إجمالي النظام: ${propMoney(totalPrice)} ر.ع</div>` : ''}
+      </div>
+      ${proposalFoot()}
+    </div>`;
+    });
+  }
+
   function proposalPricePage(data) {
     const hasPricing = data.subtotal > 0;
     const rows = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0 && data.catPrice[c.key] > 0)
@@ -3068,6 +3168,7 @@
       proposalSystemsListPage(data, 'knx', 'الأنظمة السلكية KNX', 'KNX WIRED SYSTEMS'),
       proposalSystemsListPage(data, 'elv', 'أنظمة ELV (التيار المنخفض)', 'ELV LOW-CURRENT SYSTEMS'),
       ...proposalMatrixPages(data),
+      ...proposalSystemDetailPages(data),
       proposalPricePage(data)
     ].filter(Boolean);
     const projectName = ($('#projectName') && $('#projectName').value) || 'Untitled Project';
