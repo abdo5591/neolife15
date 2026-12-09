@@ -159,6 +159,8 @@
   .btn.danger:hover{background:#fecaca}
   .btn.primary{background:var(--accent);color:#fff}
   .btn.primary:hover{background:#1d4ed8}
+  .btn.gold{background:#14213D;color:#E8C878}
+  .btn.gold:hover{background:#0D1830}
   #closePopup,.closeModal{position:absolute;top:12px;right:12px;width:28px;height:28px;border:none;background:#f1f5f9;border-radius:999px;color:var(--ink-2)}
   #closePopup:hover,.closeModal:hover{background:#e2e8f0}
   #devicePopup{position:relative}
@@ -447,6 +449,7 @@
           <label><input type="radio" name="legendPrintMode" value="combined"> جدول واحد مجمع في النهاية</label>
         </div>
         <button class="btn primary" id="btnPrintLegendPdf"><i class="fa-solid fa-print"></i> طباعة PDF (A3)</button>
+        <button class="btn gold" id="btnGenerateProposal"><i class="fa-solid fa-file-invoice"></i> توليد عرض تقديمي</button>
       </div>
     </div>
   </div>

@@ -2283,6 +2283,8 @@
       const mode = document.querySelector('input[name=legendPrintMode]:checked')?.value || 'per-floor';
       printFloorsWithLegend(mode);
     });
+    const btnGenerateProposal = $('#btnGenerateProposal');
+    if (btnGenerateProposal) btnGenerateProposal.addEventListener('click', generateProposal);
 
     $('#btnExportCsv').addEventListener('click', openCsv);
     $('#closeCsv').addEventListener('click', () => $('#csvOverlay').classList.add('hidden'));
@@ -2484,6 +2486,607 @@
       if (/^[a-zA-Z]$/.test(e.key)) handleZoneShortcutKey(e.key.toUpperCase());
     });
   }
+
+
+  // =====================================================================================
+  // ---------- Smart Home Proposal generator (client-facing branded PDF) ----------------
+  // Builds the branded multi-page proposal document straight from THIS project's own live
+  // data: systems.json's categorisation (rolled up into 12 client-facing categories below),
+  // every placed device, and the rooms/zones they were dropped into (zoneForPoint, same as
+  // the legend). Opens it in a new window and triggers print — the same pattern already
+  // used by printFloorsWithLegend() for the A3 legend PDF.
+  // =====================================================================================
+  const PROPOSAL_LOGO_WHITE = 'data:image/png;base64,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';
+  const PROPOSAL_LOGO_NAVY = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAfQAAAA1CAYAAAC3FRkvAAAdl0lEQVR4Xu2dCVxN2xfH10EyVDJGKZSUDJlnMmcWMpWZMmbI/CieeYhHSniGZCazMs+EnjJlFqGoNJgq9Nj/z9r+97jRq3PPnY7a38/nfj7U7ezhnnvW3muv9VscIQQYjNzEv/9+heR377O98YsY6HH5dXRy/NS8ff8BnkfHkn+/fv3Pserm1wFzMxOuUMECWp+Pr1+/wZOol+RjaprW+1K0iD6dF211JDXtEzyJiibp//6rrS7w5MnDQTmTMlwxQwOt9yW3wjGDzshN3H/yjNRq3x8+ff4iaNh71y6G7u1baO2BrW5Cwm6T5j1HgBCDYGigDw/PB0Kp4kW1Oh+29k7k9v0n6p4awbRr3hCOBqzU+JzgwqZYtVbk/ccUwX3VBLHhx8CoRDGNzwcDIA+bBEZu4tI/twQbc8Rvy94cPT3b9h8TZMwR3MlfvHZDq/MRE/tGUsYcOXbuCqRowVvwJT0dpGbMkejX8Vq9R3IzzKAzchXp6Yq5JlPStO/WVSeJye8Uury23dyfvwjzrGgaoR6f3ADz+moPZtAZDAaDwcgB5BvjsZQGBxmVKAYe44YKPveIin5Nnr6IgefRryHp7Xt49+EjvP+QArq6OmCgpwf6eoXwrA2qV7YEG8sKgq/LUB/oorvzIJLcvPsI7j6KhC8/7VbLly0DtapZQ3XrilCimCH7zBgMBuM3Ip/v5j20u1YW5dCgZ9n1h5HPCZ4p+u85Qg24UAro5ictGtWBUQMcoVOrJr+FoQi9eZecCbkOYbfvQ3xiMrxJTIbUtM9Qxqg4GJUoDialS+JCBapaWUBdWxtJRP9mxseUVNh24BjZfuA4XFDg/NOyginp1ak1DOndRatRvAwGg8EQRj4hb4t8Hk2mLfSFwODTmb69djVr0CtciP4u+d17SEh6B6/i3vDvxfOlo2dD6KuqlQVZNWcSNG9YW3KGfcu+YHL45EU4dv4KfPiYmulYn8e8zuznpHWTeuDYsSX069aeK1yooJBpVSs4594bd5GFvv40mElRHj97CfNXbYIFPv7Qq1Nrsmj6GNzBS+4zYzAYDMZ3sjXo81dtIjOX+mWYr7q2NtC7cxuoUskcGtauxhXR18t0Pm/ff0JOXQqF4+evwIkL1+h7Ih5GQoveI+FPd1fiOX6YJAyE/54jxMNrTabRmfVqVAEz49JgbFQCChTIDy9i4iAmNh6ex8TCi5hYftw4TnxNmudNBvfqBH+6D+cwR1Ub7Dx0gkye753peMqZlIH2LRpC22YNaA6tjA8pqXD8/FW4Gn4H7j1+BmmfPtNfYYDLrsMn6WvCMCcy292FM9ArrI1hMRgMBiML/tOg4w61z5gZJPjMZf7PzUxKg++8KYLd5tUrV+SqV64I7i5OcOPuQzJ9kS81Gsis5esg7M4DcnCDl9aM+t1HT8ngiXPgn1v3+DGiK71XpzbgYG8HzerXzLZvmMeLixW/gEDqmkcX96pNu2HXoZNk9fyp0KNDy2yvoSowhaXfWE9y+NTFDJesWcUKendpAx1bNkYPyX/2p3PrpvzfHTl9iSzxC4CLoTf5n/21fjvsPXqGHFi/FK+psXExGFJHN39+qXdRY+TNy2KttUWmM4/u2nb9x/LGPE+ePOA2uBfcO72LE3sGjgbg2BZvfNHgK+TQyQvQzWUyQeUuTTNnxXpStXUf3phXMjeDbd5zITo0iFvuOZ4TYsyRRrWrc7MnuHBRVw5xXjPH0UBABI2744hp+CJvEpOzVSVTltg3iaR+58EZjHmZUiXomMKPbuGmjhzAZWXMfwY/5wuB67hDG5dBxfKm/K/RK4HCLGjwle0zg6EoHCe9daRjh1agV1j7x2xSAL13FUyNpfch5RIy3aH3HTODhITd5qdg37rF0LWtnUo+JHu7BtyzkIPQc8R0gmfyB46fhyGT5pKAFbNVcv3siH4dT7oOnQThEQ/oWzEaf97kkTB2cG+l2i9YQBcmujpzE12dYdHqzdQbgewNPgPXbkTA+T1ribokIuMSkohdz+Hw6OkLfvhTRw6A2e6uXAFd5XYOnVs35XDnLj8mpPNgdwjy/4t0aNlYqXljMDTBtFEDoXXTepA3j2p3jzaVzLWunKcIZcuUgikjBkA1awtF/kwwFcyMqaIgQzv8YtD/3n6AoJGVGbvjW1bRc3JVd2+Hzzwuddgn6gXYsi8YGtSqSkYNcFR5O/KgylQzR1d49vIV/TG6og9u8AJTYyOVtjtt1ECuZ8dWpNMgd3gQGUXPstHgXt63npiZlFZpW3g00rrv6AzGfOG00bQPqvzM8HqVKpiRPqNn8Mpi3VymwOmdvqRJ3RoqbYvBUCXrFv0BLk4O7B4FgJWzJ+ZoKWMZ3759o897TK2+EfGAPidLlypOn/mmxqWhZHFDDj3PyoCe5ejYOBIZFQO37z+Gj6mp9Mi2ZhVrtClQvGgRTlmPEgopvXwVRx5GPscjYvj8+QuUNzWGatYVwczEiCtaxCCD1yqDQccJcJ+7gh/j7tUL1WLMkXz58qJONlejnTPt7OiZS6Bl4zrE2qK8Wr54eIyAhk9mzDu1agKHNy1XS1uIRbmy3LXDm8C+nxu5Gh5BjXq/cZ5wIXCdMvfQL2CcAwYayvjT3VXlxlwGapoHB6wguDvH+cS8dly0RJzaScqWKaW2uWQwlKFL22bK/HmOAo/hcjpJb9/Bmi37yJ6g01i7AT5/SeeHjJ7UOtUrw4AeHcjQPl1FG9xXcW8Ipnzj5vdJVDR9FsooXLAANKpTHYY7dyfKxFBFRkWTlRt3QtDpyxAV8wq+fftxymlooAeN69gSt0G9oK1dA34c/BKFAw4wmh2DupCR/Xtg0QG1PqTRHbzHbyE17sjked5qu9dmLFlNcLeMYDEFdRpzGXiedGC9FxXtQTDAzMd/t8rOntdt358haHG4c3dQd+ZA6yb1uB0+8/kxoh7BIPc/1fa5MRjyiJEVLVhAV63Psd8JAip7/EiSd+8/wpiZS4nn8rVw896jDMYcwewdfA6P/GMxDJ+2gCgqBY2ggNqQiXPwGJJmBMkbcyQl7ROcvBgKTm4zYaGvv6gJx1Tjbi6TwTcgEJ6+jMlgzJG37z9C0JnL0GPEVNgbdIZvgzfoMXHxVDAGwdSmZR7jNfIlqGZdkZvo4kzbPXL6Ely+fkvUBGTFtRsRZPnf2+lbMGht+6p5GhkbglWHtnrP4bs3ffFqSH6neF74z2AQ3KR5K/kfo8jNqrmTNDIuB3s7bvTAnnzbpy//AwF7g1X+uTEYDIZQ0M2+wGcT2XXkJK1ElxVYKjhgbzAs9ttMFNHhx3ilYZPnkeMXrv1iZH8GlTg9l62FrfuOkq9ZlCb+GQyibt1nNLnzMJKOKStSUj+B01gPOHomhOBilzfo8kIqqBiHrglN8YfbYL6GrvfGXSpvdupCH/6avvOnZMi/1gS4q+3evgVtCj0g3ht3Km383Oes4D8zFLJBT4BOvmxlBVSGz9zJXI0qlfjr4eJC5t1hMBgMTXPh6g2yyn93toZWBrril63bDlMXeBMh4lsRDyMJ7swDj54RPDQ8Z8c05ldxCYKe+WiU0ZUf9v+gbSFg6ePFfgEQG59IfokKwFzzgY4dNbLTk4GuaVenbvS/+46dVbgCVFacCblOzl8Np29BRTvHDq00OjYZS2eM5f+N5yLK8CTqJdlx8Dh/iWUe41CqVePj2rB0Jt8HlMZdu22/oJuWwWAwVAkaQq91W3lBLKGgIffetBts2zqRHQeOkw8fU2ggGhpJfOG/4xOSyHzvjaRJdxcIPhui8LFPWMR9uPPgiaAu4dn80XNXBL1XHszauv3gya956BOG9eXPtDXJsL5daXO4otm6/6jKDMPyddv4Ycx2d9XkkDKAKWtd29rRn6HL/dDJC6LH6OP/XX8fQS354c7dNW7MkVpVrTkU4JGxTG6uGQwGQ1OgmxqjwMXy4lUcdV1bNXck7fuPI85uM0nf0TOJneNwYtmsB8z0WqNQ/RJ50P1/NuS6oK7FxL6B6Ndxgt4rDyp93rn/+FeD7uzQTuGLqQKMCkeZVUSWNqcsCUlvCQYOIJh/KVYUR1WMGfTj3FnsGHHVuDkwiO+Sz9zJquqeKDBFTsbr+AQM1BC9UGEwGOpFTBDY70Bi8rtfqkeK4XV8Ipy9EgZ7gs6gKiZcu3mXKnAqS9TLTGuA/AIeff9XHZHsiI6Nz2jQu7RpBiWLF9XKbg/BVDLk3JUwlQSOBQb/OOtA7Xltg2fpKGSDoEqeGI6eDeHPe1BT365BLa19XgimGaKkrIxdh06KGRaDwdAAaKRyInnz5gVViQhi7jjK16pSwlZHR1h8U548HFVmFYNOPp2MeejyWt7aoGOrxjQqELkSdltpFbKLoTf4Yci7hrUJVmXbf+wcXVHi+Y2iqkqyIjeIbAGkbRzsm9MUCuTouRBtd4eRg1FWqCO3gwFa127cJWKDnjGPvW/Xtrj50+pG4mdKlyzO6RUqKNo7iPeVaRkjmj9uWd4UDIvo0bPy2PhEwGjzy//cgo+paaJvHzwaFUIxwyJQzNBAYfc+LgIsK5hmNOjN6tcU0qbaqGFTCdV7CIbqYw5hB7mdnxjC7nyXd0WkUkykdrXK1KAjr+MTiaGBvkJfjJDrPyR527doJGZaVA4ullymfs9NT0h6S8+ztOnpYTDkwfLPUvn+S4HQm3eV6sbOQydgued4MmGYk0LPLnVioF8Y2jSpDw/l5K+FgnLAU0b0hxH9e0CJYoZULlu2S8aYrtS0T3icSKYuXEVTq7NLifsZ/cKFsFy4oO6UNy3DmZsZE5kAmlBQ6wQXDfzeHvOzK5mbafUDwkmsamVOx3Dz7iOhY8kUnHRUoEMwr14KNcoRMxMjvr+v4xIUHuONuw/p3+DnVdfWRquflwz8EsjiH5CoaGHnRQyGJhjruYxWe9REW7kF+bRZqTBpRD++OJYQcFdubmYCRwNWwoJpozmU5S5UsEAGlzeKnuFiwcqiHIf6JTPdhgC+RyjYRstGdcC6ojAFVCxFPqhnZ4Xd/U3r2dLqprxjv6ihgdA+qpUqlSywjjo8jnqpVDuoqyujsmV5pa6lSnBxIeNDimLBFh9Tfrh8qle2VGW3lAbdPbKV/6u4N0pfj8FQFZf+uUkrBNavWZWIKVaED+VGtavD9NEDOb3C32NgGEAXSUKrUmqCcmXLcMs8xpGxs5YJisEqWkQfVs52R8lxQRsjNOQz3IZwhQsVIJ7L1lH56+zAjdf0MYOoG10ojh1bcaE3I4jP5kBBKXIVy5WF2RNcAe9NYSf1GsTM+PsOFrXPlSE9/V9+Ra5XKOsvIUYVGtg01/gKXlHXzafPn/k+YqEBKSGTt0WS3r6XUtcYDApWPRQLBureuveIHPH/S9DDPzcgxKBpmr5d23HvP6SQCXNW/CLJKg9qn+xdswjsGtZWSM8dg9vGD3Xivn0jZNbydb9Iy8pjYlQSTu3wFbw7l4GLzmUeEziOy0N8A/ZkaSeqWVnAiW0+aA/ofSk5g25SuhQdF57FYlCC2CAYTO+SITYARN18I1nL+v3MVzkZQHkDKgWMSvxYYOCZE4OR08DAT1z8yzJVGNIDI9NHDezJVa9sSYunoNhK7JtE+PIlne6wjY1KQsNa1WDc0D7UjS5mBGjUJ7r2o22s27Yf7j+JgvjEJJoSiEe7WHHNrn4t2gZ6DcS2sfiPMVz9mlXI5j1B8OR5NA2kRglZvP+wYlzrxnVh1EBH3phL1KCX5MePRjm/jo6Y+ciQb1mgQNY1wVWV7qAoREGfgLyur+QMesnvBWgQ+epGDIYqEVOcRZWkpKURfb1Coh7SDM3RpF4Nro6tDS09iiqWaEtwY4cucOPSJTmxdkUGnq23b9GIw2C3FzGxBDegqA+PiwZ8NpuULsUpm/ZWQFcXnBzacZ1aNYUXr2JpujJ6dfUKF6TZBhjZ/3OKm+R26BiAIIO6pMXZc5qXKAMjFbMCzx7Ii1DJf0nlx4QVfaSE/BxrUlOewWAwMgNd1yiJjfE92YELRTxCCL/zgGCRsrDb9+kz1srCDLrZN4fuHVpyeHT7s5HGRQLu9K0symXXBG0D612cvxpOth84BrfuP6H1zStXLA99uraFTq2bchgR/7ORRptY1cpCkH2SnEEvXLCgnEHP2hBnhbxRwZJ5OYF8efPih0r39XFvEiU1pJS0HwF7Uj3iYDAYjMy4FHqTLPT1hxMXr2U4s3707AUcPnUJZv/1Nxk/tC8M6dOFw0h0RUHvKsp9L/HbAqG37mZoI/JFDBw5cxmszMuRycP7Qe8ubUQHX0rPoBf6YdAV9EhnQFdXhzd+ye9yRpCWfIQungtJiafPY/julChmKKWuMRgMNYCBZTmBY2dDyOCJcyAuMfk/j3RQ633GUj949PQF8Vs4TdBuWQbuzP0C9hLUg8+qqtvDp89h/J/LIfHtOzJl5ACF2pAhTmNOjaD0nfxEiEU+sv1FTKzYy0gK+fzHl68UF/BXJxEPI/nLl5FYBD6DwVAtWGiqQa2qooyOlHgY+ZwMn74QYhOSso3PQE/vmm37wNNrDa3KJgQMYjtw/DyZs3J9lsZcBqrReXitgQvXwkXtZyW3Q1cVeNZRumRxupPFKMScgq2NJdy69xjCIx5SeUAx7h9Vg+fnl/65xV+2XNkfufYMhioRm/WiKvLrUM/fbwsGcXn/ORGqWVf8rcehCjBQLmBvELyKV0zga7HfFhpsN3F4vyzPtmNi44n/7iOweksgxCcmC+7yl/R/wXXqArh2yB+KGCjm3pfcDl2VNKhVlb/clbA7olY8UgMFLhB04wRLpLLZ+WvhBOsGIxhFitGXUps3BkNZMPBJEYEQKeI5bhgz5v8HUxCxNkZ2QdM/8yU9HQL2BUPTHq7g7OZBTl28RlJTvwcp4yLh9r3HZMaS1bR++uwVf8MrEYqgkc9jUBBJYZuVow06FkKRcfLiNSl+vxSmVeO6/N8En5VGIZTdh0/xfWrTrL7CY2IwpI6LkwMc3rhc6t3MFl1dkWlDOZC0T5/JIxHa78i3b4S60LcfPA5tnN1Az7oZKWzVlBSybEJs2znDAh9/KoGt6GJBxjdCqCdWUXKsyx3p2ak1uHl60d3s/uPnwHP8MEXnR3L06NCSK1pEnyS/+wBBpy9BSmqaVnXqsRAL3tQynB3aSW7OGLkbU2Mj+HvxDLC3a8A8Rwye9PR0EHoWnh24lU5NU102FdosMcHcOXqHXqp4UU62S8diL1Jxu7fqM4o07zWCXA2PUNilgqB4P4JGfenaraKuoSoW+m6muZUIih2g2IKqrs1gqIJNyzyZMWf8Qr58+UBXN2vRMW2iSBEYGTl6h45MdHXm3e1Ya/3kdh9tfkZYfo+cCblO+1CqRFFRfXF3cYKVG3fS3EavtVvBbVAvKF60iKhrKUP063ji47+bvwRKHTIYUqOebRW2yGT8AqYBVyxnChGPfmToKAIGXdevWRUa1KwKVSpVAAN9PUj79AmiXr6GkLDbcPVGBDx+Jq7IGAZ1iynAleMNOrrZ6lSvTK7fvg+nLoXCxdCbpGm9Glr7gq/ZspfeMxVMjbF0n6h+lC1TiuvfvT3ZHBhEXe4oerBqziRR11IGN8+lvGY+BsON7N9D431QN6gBzZAOYqRftSXtzJA2BvqFObsGNcndx08Vuq9Qyc2+WX3wGDcUqllbcijF+jODe3eGZy9ekU27D9PNl6Jy2EUN9DEjQeHnaY52uctY8sdY/t/Dpsyj6V7aICTsNsECD8j4YX2V6sLSGWN5lwzukrcfOK5R1/s8743kwPHz/Bi8PMblGKEJecLuPIAHkVEanVsGg6F+UM+9d+c2CtXFQGPu0LYZ7PZbyDWsXT1TY47o5s9Pq6wtmj6GWzHLHfTkBNOyA1VO8fkuxuua43foSItGtTnnbu3Itv3HUOkHeo6YTk5sW6Xw6kcZ8Lzb2c2DXgLPml36OijVfsniRTmvmePIqBmL6TWHTJoL1awtiCbyS4+eDSF4fCHD3q4B9O/eQanxSJmGXYfC4F6diXydAWXB9Cdnh3acmC8tgyEWVgkxI43q2HKe44aSaYt84X02YjFoaB3s7WCjl4dgaVbUTRjUqzOXkPSWzFu1MdudOh4DuDo5wADHjqKep7nCoCN/L57B3X30lGBwHKawDZsyj6xfMlPUpImhu+sUgmkMyKLpY1Sid44u7oMnzpPj568C5oHb9xsLx7d6q9WoY3tObh68iwoNk//yWWKm5LcB01P+Wr9d5f1FOcj7Z3dr7B5kMBb6+EOTujUyyEjnZvCs2sWpG2dSpiRx8/CiEq+ZgQqmaGhnTXChxbwUAY30pBH9OItyZcnYWcsgIflt5m1wHEwbNRAmuDgpVKNdnlxj0LFgyP6/l0L1tn2poMCGnYcgJfUT2bpyjtJl7rLidXwC6TzYnbpukdEDe8KAHqrbze7xW8Q16jaUoPTq6/gEaNB1COzxW0g6tGysckMxd+UGMmv5Ot6Yo8vqaMBKJiQjkgeRUVSkQtlSjgyGUDAgt6BlE7UdIXVr1xx2+s5XujypJsFSqF3a2HE1bKxokC+KzXxISaVBxxhpXs26Iowe6AhN69UU/UzFUqh9Hey5ujVsaBtnLl+n1dwwJgTrl9StXhlrrEMVK3PRbSC5xqAj5cuW4U5t9yXt+o+lLvCdh05A0tt3BNNajI1KKjWRmXHuShjpM3oGxCUk0V9PGdkfFk93U2k7WOz+9M7V0MzRFXWJqUut46AJmHNPpo8exMkXdBFLfGIycZkyH6sFZbhE4NpFUK8GiyBWBjFBXgyGVNl/7BzVR9fE0Z+qMTMpzS2ZMRY8x6fiM5tg+W70QBYzNPil7rhYKpY35VbMnkhTfeMTksnXb1/xrJwrWsRAJbLGuSIoTh40QJf3b6Dn2Aiuxmxa9sYdu8pWrXjG3MzRlbToPZI35ihsoWpjLgPz7c/tXkOlKWXMWbEeKtn1IDsPnVBqXJsDg4iVneMvxnzfuiXQuXVTlS5OGAzG74+iEd1SA13qFuXKcpXMzbgSxQxVZszlwTbMy5lwlhXMuGKGRVRizJFcZ9CRyhXLc6GH/aFLm2b0/xj1jtHvZet1JF5rtxIMYFD0JsOc7AU+m4hVc0fSYeB4TI+jl7CsYAoXAtfBsL5d1Wr8UD899LA/h1WQZGBFtr5jZkLdTgPJ7iOnFBoTnpU36e5CBrn/maFKkLFRSbgeFICuNbWOh8FgMBiKkatc7vJgLvfBDV7ULe4+ZwXcuPsQYmLfwOT53vRlb9eAONg3h5aN6gCu1DKb1uu375Nj567A4VMXIfTm3V/eMnuCCwZRaMzwYX3iA+uXctv2HyNTFqyCV3FvaJ8wB7/3qD9g9MwlBBcxtapagWUFM8iv8+Pjx1X1k6iXcPPeIzh04kKm1YFQ0Gb2BFcO3fwMBoPBkBa51qDLwOT98KNbaOWyRas38ztrjBzHF2KgV5hUsTLng5fCIx7QwLrMwDSkUQMcMQId3foaM+byOHdrx3Vv3wJWbNhBlvht4XfYCUlvYeOuQ7Bxl/CbENMuenVqTSPzMQZB+F8yGAwGQ5PkeoMuA6PCO7RsjFJ95OCJ8xB89jJqv8Onz19ofiL++7+oXLE8tGhUB9o0rY95ipIwehjVj0FxKAuL7vZNu49gOT7B9xaOCd33Q/t0oYEcgv+QwWAwGFohX58ubWnDxkbfg8S0TRF9PZD1KV/evBrvjmUFU27S8H6ALwQNfPTrOHiT9Jaetb+IiUVRF3qWbG5mjK5rTl/BvERNgsEXQ3p34Yb07kLd6vcePyVYlu/Bk+8pUzJwJ25mUhpq2FQCWxtLztBAX5PdZDAYDIaS5NvhM09Suy9TYyNuh888JYelOtDAY2BbTkA3vw7UrGLF1axilROGw8iFoPSmoigqBMJg/K4o/u1gMH5jpCa1qpNPR6uzWaNKJYXatzL/kRqpDYobFlFoA1K7mrU2uqkRUIpUipQoZijFbuUKpHlHMBhqomtbO27skN4k+e0HNbUgnP492lNJSW0yZmBP7suXdIIqg9lha1MJGtSqqtUOY4ZFWHAAVdqKT0z+zy5jhTVri/IYG5PdsH5bUOEsyP8vOHc1XOtjwJgdG8sK0LiOLc0g0nqHcin/A66Y2Htj204uAAAAAElFTkSuQmCC';
+
+  // 12 client-facing categories, each rolled up from one or more systems.json "systems" ids.
+  // A system id not listed here (or a code not filed under any system yet) is left out of
+  // the proposal — same philosophy as the legend's "organized systems" rule.
+  const PROPOSAL_CATEGORIES = [
+    {
+        "key": "lighting",
+        "label": "الإضاءة والمفاتيح الذكية",
+        "group": "knx",
+        "icon": "<path d=\"M9 21h6v-1H9v1zm3-19a6 6 0 00-3.4 10.9c.6.4.9 1.1.9 1.9v.2h5v-.2c0-.8.3-1.5.9-1.9A6 6 0 0012 2z\"/>",
+        "systems": [
+            "sys_cl_4gang_a",
+            "sys_cl_g32",
+            "sys_cl_4gang_b",
+            "sys_cl_g31"
+        ]
+    },
+    {
+        "key": "fans_heaters",
+        "label": "المراوح والسخانات",
+        "group": "knx",
+        "icon": "<path d=\"M12 2a4 4 0 00-4 4c0 1.9 1.2 3 2 3.5L12 12l2-2.5c.8-.5 2-1.6 2-3.5a4 4 0 00-4-4zM4 12a4 4 0 004 4c1.9 0 3-1.2 3.5-2L12 12l-2.5-2c-.5-.8-1.6-2-3.5-2a4 4 0 00-4 4zm16 0a4 4 0 00-4-4c-1.9 0-3 1.2-3.5 2L12 12l2.5 2c.5.8 1.6 2 3.5 2a4 4 0 004-4zM12 22a4 4 0 004-4c0-1.9-1.2-3-2-3.5L12 12l-2 2.5c-.8.5-2 1.6-2 3.5a4 4 0 004 4z\"/>",
+        "systems": [
+            "sys_cl_waterheater"
+        ]
+    },
+    {
+        "key": "curtains",
+        "label": "التحكم بالستائر",
+        "group": "knx",
+        "icon": "<path d=\"M4 5h16v12H4z\" opacity=\".3\"/><path d=\"M8 20h8M9 17v3M15 17v3\" stroke=\"currentColor\" stroke-width=\"1.6\" fill=\"none\"/>",
+        "systems": [
+            "sys_cl_curtain",
+            "sys_cl_curtaintrack"
+        ]
+    },
+    {
+        "key": "ac",
+        "label": "التحكم بالتكييف",
+        "group": "knx",
+        "icon": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+        "systems": [
+            "sys_cl_screenthermo",
+            "sys_cl_thermo",
+            "sys_cl_ir22"
+        ]
+    },
+    {
+        "key": "motion",
+        "label": "حساسات الحركة والسلامة",
+        "group": "knx",
+        "icon": "<path d=\"M12 2a10 10 0 00-7 17l2-2a7 7 0 1110 0l2 2a10 10 0 00-7-17z\"/><circle cx=\"12\" cy=\"12\" r=\"2.3\"/>",
+        "systems": [
+            "sys_cl_motionsensor",
+            "sys_cl_gassensor",
+            "sys_cl_smokesensor"
+        ]
+    },
+    {
+        "key": "lock",
+        "label": "القفل الذكي للباب الرئيسي",
+        "group": "knx",
+        "icon": "<path d=\"M6 10V8a6 6 0 1112 0v2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"5\" y=\"10\" width=\"14\" height=\"10\" rx=\"2\"/>",
+        "systems": [
+            "sys_cl_sl50lock"
+        ]
+    },
+    {
+        "key": "gate",
+        "label": "التحكم بالبوابات الخارجية",
+        "group": "knx",
+        "icon": "<path d=\"M3 21V5l9-2 9 2v16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M12 3v18M3 21h18\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+        "systems": [
+            "sys_sn_strikerlock"
+        ]
+    },
+    {
+        "key": "screens",
+        "label": "الشاشات ولوحات التحكم",
+        "group": "knx",
+        "icon": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><line x1=\"10\" y1=\"19\" x2=\"14\" y2=\"19\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+        "systems": [
+            "sys_cl_hypanel8",
+            "sys_cl_hypanel10",
+            "sys_cl_hypanel12"
+        ]
+    },
+    {
+        "key": "surveillance",
+        "label": "نظام المراقبة",
+        "group": "elv",
+        "icon": "<path d=\"M4 7h3l1.5-2h7L17 7h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>",
+        "systems": [
+            "sys_sn_outdoorcam4mp",
+            "sys_sn_outdoorcam8mp",
+            "sys_sn_indoorcam4mp"
+        ]
+    },
+    {
+        "key": "intercom",
+        "label": "الاتصال الداخلي الذكي",
+        "group": "elv",
+        "icon": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"8\" r=\"1.3\"/>",
+        "systems": [
+            "sys_sn_outdoorintercom",
+            "sys_sn_screenintercom"
+        ]
+    },
+    {
+        "key": "wifi",
+        "label": "تغطية الواي فاي",
+        "group": "elv",
+        "icon": "<path d=\"M3 9a13 13 0 0118 0\" fill=\"none\" stroke-width=\"1.6\" stroke=\"currentColor\"/><path d=\"M6.5 12.5a8 8 0 0111 0\" fill=\"none\" stroke-width=\"1.6\" stroke=\"currentColor\"/><circle cx=\"12\" cy=\"17\" r=\"1.4\"/>",
+        "systems": [
+            "sys_sn_accesspoint",
+            "sys_sn_wallaccesspoint"
+        ]
+    },
+    {
+        "key": "sound",
+        "label": "النظام الصوتي",
+        "group": "elv",
+        "icon": "<path d=\"M9 18V6l10-2v12\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.4\"/><circle cx=\"16.5\" cy=\"16\" r=\"2.4\"/>",
+        "systems": [
+            "sys_sn_amplifier",
+            "sys_sn_speaker"
+        ]
+    }
+];
+  const proposalCategoryBySystemId = {};
+  PROPOSAL_CATEGORIES.forEach(c => c.systems.forEach(sid => { proposalCategoryBySystemId[sid] = c.key; }));
+
+  function proposalSystemIdForCode(code) {
+    const groups = (systemsData && systemsData.groups) || [];
+    for (const g of groups) {
+      for (const s of (g.systems || [])) {
+        if ((s.codes || []).includes(code)) return s.id;
+      }
+    }
+    return null;
+  }
+  function proposalCategoryForCode(code) {
+    const sid = proposalSystemIdForCode(code);
+    return sid ? proposalCategoryBySystemId[sid] : null;
+  }
+
+  // Walks every floor's placements, resolves each to a category + room (via zoneForPoint,
+  // the same lookup the legend uses), and totals everything project-wide.
+  function buildProposalData(clientName) {
+    const catTotals = {}, catPrice = {};
+    PROPOSAL_CATEGORIES.forEach(c => { catTotals[c.key] = 0; catPrice[c.key] = 0; });
+    const matrix = [];
+    let grandTotal = 0;
+    floors.forEach(floor => {
+      const roomsMap = {};
+      const zoneOrder = (floor.zones || []).map(z => z.name);
+      (floor.placements || []).forEach(p => {
+        const cat = proposalCategoryForCode(p.code);
+        if (!cat) return;
+        const c = catalogByCode[p.code];
+        const price = c && c.price ? (Number(c.price) || 0) : 0;
+        catTotals[cat] += p.qty;
+        catPrice[cat] += price * p.qty;
+        grandTotal += price * p.qty;
+        const z = zoneForPoint(floor, p.x, p.y);
+        const zoneName = z ? z.name : 'غير مخصص';
+        if (!roomsMap[zoneName]) roomsMap[zoneName] = {};
+        roomsMap[zoneName][cat] = (roomsMap[zoneName][cat] || 0) + p.qty;
+      });
+      const roomNames = Object.keys(roomsMap).sort((a, b) => {
+        const ia = zoneOrder.indexOf(a), ib = zoneOrder.indexOf(b);
+        if (ia === -1 && ib === -1) return a.localeCompare(b);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+      if (roomNames.length) {
+        matrix.push({ floorName: floor.name, rows: roomNames.map(name => ({ zoneName: name, counts: roomsMap[name] })) });
+      }
+    });
+    const vat = grandTotal * 0.05;
+    return {
+      clientName: clientName || '', catTotals, catPrice, matrix,
+      subtotal: grandTotal, vat, total: grandTotal + vat, date: new Date()
+    };
+  }
+
+  function propEsc(s) { return escapeHtml(String(s == null ? '' : s)); }
+  function propMoney(n) { return (Math.round(n * 1000) / 1000).toFixed(3); }
+  function propEnDate(d) {
+    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    return `${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+  }
+
+  function proposalCss() {
+    return `
+  :root{
+    --navy:#14213D; --navy2:#0D1830; --gold:#D4A84B; --goldL:#E8C878;
+    --pale:#F1E6CC; --paper:#FAF7F0; --ink:#1f2937; --gray:#8d93a3; --line:#eceef2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#dfe3e9;font-family:'IBM Plex Sans Arabic','Plus Jakarta Sans',sans-serif;color:var(--ink)}
+  .notice{max-width:900px;margin:22px auto 0;background:#fffbea;border:1px solid #f3dd9a;color:#7a5b06;padding:12px 18px;border-radius:10px;font-size:13.5px;text-align:center}
+  .pagewrap{max-width:900px;margin:0 auto;padding:30px 0 80px}
+  .sheet{width:210mm;min-height:297mm;margin:28px auto;background:#fff;box-shadow:0 10px 40px rgba(15,23,42,.18);position:relative;overflow:hidden}
+  .en{font-family:'Plus Jakarta Sans',sans-serif;direction:ltr;display:inline-block}
+  .pagefoot{position:absolute;bottom:12mm;left:18mm;right:18mm;display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:var(--gray)}
+
+  .logo{display:inline-flex;align-items:center;gap:7px}
+  .logo .ic{width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--goldL),var(--gold));flex:0 0 auto}
+  .logo .wd{font-family:'Plus Jakarta Sans',sans-serif;font-weight:600;font-size:13px;color:var(--gray);direction:ltr}
+  .logo .wd b{color:var(--navy);font-weight:800}
+  .logo.white .wd{color:rgba(255,255,255,.65)}
+  .logo.white .wd b{color:#fff}
+  .logo-block{display:flex;flex-direction:column;align-items:flex-end}
+  .logo-tagline{font-family:'Plus Jakarta Sans',sans-serif;font-size:10px;letter-spacing:.16em;color:rgba(255,255,255,.45);margin-top:6px;direction:ltr}
+  .logo-tagline.dark{color:var(--gray)}
+
+  /* ===== CLIENT CARD (prominent, on cover) ===== */
+  .client-card{position:absolute;z-index:3;left:20mm;right:20mm;bottom:40mm;background:#fff;border-radius:8px;
+    box-shadow:0 20px 50px rgba(0,0,0,.35);padding:14px 20px;display:flex;align-items:center;justify-content:space-between}
+  .client-card .lbl{font-family:'Plus Jakarta Sans',sans-serif;font-size:10.5px;letter-spacing:.13em;color:var(--gold);font-weight:700}
+  .client-card .name{font-size:28px;font-weight:700;color:var(--navy2);margin-top:4px}
+  .client-card .meta{text-align:left;font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;color:var(--gray);line-height:1.85;direction:ltr}
+
+  .contact-footer{font-family:'Plus Jakarta Sans',sans-serif;font-size:9px;color:rgba(255,255,255,.55);direction:ltr;line-height:1.75}
+  .contact-footer.dark{color:var(--gray)}
+
+  /* ===== PAGE 1 — COVER ===== */
+  .cover{background:var(--navy2);color:#fff;position:relative}
+  .cover-lines{position:absolute;right:0;bottom:0;width:90mm;height:140mm;opacity:.12;background:repeating-linear-gradient(45deg,var(--gold) 0 1px,transparent 1px 10px)}
+  .cover-top{padding:22mm 20mm 0;position:relative;z-index:2}
+  .cover-mid{padding:52mm 20mm 0;position:relative;z-index:2;max-width:140mm}
+  .cover-eyebrow{font-size:12.5px;letter-spacing:.2em;color:var(--goldL);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
+  .cover-title{font-size:46px;font-weight:700;line-height:1.3;margin:16px 0 12px}
+  .cover-title .accent{color:var(--gold)}
+  .cover-sub{font-size:15px;color:rgba(255,255,255,.6);max-width:120mm;line-height:1.9}
+  .cover-bottom{position:absolute;bottom:0;left:0;right:0;padding:16mm 20mm;border-top:1px solid rgba(255,255,255,.15);z-index:2;display:flex;justify-content:space-between;align-items:center;font-size:9.5px;color:rgba(255,255,255,.5)}
+  .cover-bottom b{color:#fff}
+
+  /* ===== PAGE 2 — NETWORK OVERVIEW (approved) ===== */
+  .ov-head{padding:20mm 20mm 0}
+  .ov-head .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--gold);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
+  .ov-head h1{font-size:27px;font-weight:700;color:var(--navy2);margin:10px 0 4px}
+  .ov-head p{font-size:13px;color:var(--gray)}
+  .net-wrap{position:relative;width:480px;height:480px;margin:4mm auto 0}
+  .net-center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:120px;height:120px;border-radius:50%;background:#fff;border:2px solid var(--navy2);box-shadow:0 14px 30px -6px rgba(13,24,48,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:6}
+  .net-center svg{width:36px;height:36px}
+  .net-center b{font-family:'Plus Jakarta Sans',sans-serif;font-size:11.5px;font-weight:700;color:var(--navy2);margin-top:6px;text-align:center;line-height:1.3}
+  .net-node{position:absolute;width:108px;text-align:center;z-index:4}
+  .net-node .circ{width:64px;height:64px;border-radius:50%;background:#fff;border:2px solid var(--gold);box-shadow:0 10px 22px -6px rgba(13,24,48,.2);display:flex;align-items:center;justify-content:center;margin:0 auto 8px;position:relative}
+  .net-node .circ svg{width:26px;height:26px}
+  .net-node .cnt{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--navy2);color:#fff;font-size:8.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;font-family:'Plus Jakarta Sans',sans-serif}
+  .net-node b{display:block;font-size:12px;font-weight:700;color:var(--navy2)}
+
+  /* ===== PAGE 3 — SYSTEMS LIST (merged card 9+12+8 in Midnight Gold) ===== */
+  .sl-head{padding:20mm 20mm 0}
+  .sl-head .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--gold);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
+  .sl-head h1{font-size:27px;font-weight:700;color:var(--navy2);margin:10px 0 18px}
+  .sl-list{padding:0 20mm}
+  .mcard{border-radius:9px;padding:13px 15px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden;background:var(--navy2);box-shadow:0 8px 18px rgba(0,0,0,.2);margin-bottom:9px}
+  .mcard .num{position:absolute;left:-4px;bottom:-16px;font-size:58px;font-weight:800;line-height:1;color:rgba(255,255,255,.06);font-family:'Plus Jakarta Sans',sans-serif}
+  .mcard .ic{width:38px;height:38px;border-radius:9px;background:rgba(212,168,75,.2);display:flex;align-items:center;justify-content:center;flex:0 0 auto;position:relative;z-index:1}
+  .mcard .ic svg{width:20px;height:20px;fill:var(--goldL)}
+  .mcard .tx{position:relative;z-index:1;flex:1}
+  .mcard .tx b{display:block;font-size:15px;color:#fff;font-weight:700}
+  .mcard .tx span{font-size:11.5px;color:#9aa3b5}
+  .mcard .cnt{position:relative;z-index:1;background:rgba(212,168,75,.2);color:var(--goldL);font-size:11.5px;font-weight:700;padding:5px 13px;border-radius:999px;white-space:nowrap;font-family:'Plus Jakarta Sans',sans-serif}
+
+  /* ===== PAGE 4 — SYSTEM DETAIL ===== */
+  .sd-hero{background:var(--navy2);color:#fff;padding:18mm 20mm 14mm;display:flex;align-items:center;gap:16px}
+  .sd-hero .ic{width:60px;height:60px;border-radius:50%;background:rgba(212,168,75,.2);display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .sd-hero .ic svg{width:30px;height:30px;fill:var(--goldL)}
+  .sd-hero h2{font-size:23px;font-weight:700;margin:0}
+  .sd-hero .meta{font-size:12px;color:#9aa3b5;margin-top:4px;font-family:'Plus Jakarta Sans',sans-serif}
+  .sd-body{padding:16mm 20mm}
+  .sd-bullet{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:#334155;padding:9px 0;border-bottom:1px solid var(--line)}
+  .sd-bullet .chk{width:18px;height:18px;border-radius:50%;background:var(--gold);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;flex:0 0 auto;margin-top:1px}
+  table.devtbl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:16px}
+  table.devtbl thead th{background:var(--navy2);color:#fff;font-size:10.5px;text-transform:uppercase;padding:10px 10px;text-align:right;font-family:'Plus Jakarta Sans',sans-serif}
+  table.devtbl td{padding:8px 9px;border-bottom:1px solid var(--line)}
+  .sd-total{margin-top:12px;text-align:left;font-size:15px;color:var(--navy2);font-weight:700;font-family:'Plus Jakarta Sans',sans-serif}
+
+  /* ===== PAGE 5 — PRICE SUMMARY ===== */
+  .pr-head{padding:20mm 20mm 0}
+  .pr-head .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--gold);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
+  .pr-head h1{font-size:27px;font-weight:700;color:var(--navy2);margin:10px 0 20px}
+  .pr-table{margin:0 20mm;border-top:2px solid var(--navy2)}
+  .pr-row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .pr-row.total{background:var(--navy2);color:#fff;font-weight:700;padding:14px 16px;border-radius:4px;margin-top:9px;font-size:16px;font-family:'Plus Jakarta Sans',sans-serif}
+  .thanks{margin:18mm 20mm 0;padding:18px 20px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--gray);line-height:1.95}
+  .thanks b{color:var(--navy2)}
+
+  /* ===== PAGE — INTRODUCTION & SCOPE OF WORK ===== */
+  .intro-head{padding:20mm 20mm 0}
+  .intro-head .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--gold);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
+  .intro-head h1{font-size:27px;font-weight:700;color:var(--navy2);margin:10px 0 14px}
+  .intro-text{padding:0 20mm;font-size:13.5px;color:#475169;line-height:2;max-width:170mm}
+  .scope-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14mm 20mm 0}
+  .scope-col{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .scope-col h3{font-size:14.5px;color:var(--navy2);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .scope-col h3 .tag{background:var(--navy2);color:var(--goldL);font-size:10.5px;padding:3px 9px;border-radius:999px;font-family:'Plus Jakarta Sans',sans-serif;font-weight:700}
+  .scope-item{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;color:#334155;padding:7px 0;border-bottom:1px dashed var(--line)}
+  .scope-item:last-child{border-bottom:none}
+  .scope-item .ltr{width:20px;height:20px;border-radius:50%;background:rgba(212,168,75,.18);color:var(--gold);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex:0 0 auto;margin-top:1px;font-family:'Plus Jakarta Sans',sans-serif}
+
+  /* ===== PAGE — DEVICE LOCATION MATRIX ===== */
+  .dlm-head{padding:16mm 20mm 0}
+  .dlm-head .eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--gold);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
+  .dlm-head h1{font-size:24px;font-weight:700;color:var(--navy2);margin:8px 0 12px}
+  .dlm-wrap{padding:0 14mm}
+  table.dlm{width:100%;border-collapse:collapse;font-size:9.5px}
+  table.dlm thead th{background:var(--navy2);color:#fff;font-size:8.5px;font-weight:600;padding:6px 4px;text-align:center;font-family:'Plus Jakarta Sans',sans-serif;line-height:1.3}
+  table.dlm thead th.area-h{text-align:right;padding-right:8px}
+  table.dlm tbody td{padding:5px 4px;text-align:center;border-bottom:1px solid var(--line);color:#334155}
+  table.dlm tbody td.area{text-align:right;padding-right:8px;font-weight:600;color:var(--navy2)}
+  table.dlm tbody tr:nth-child(even){background:#faf8f3}
+  table.dlm tbody tr.floor-row td{background:var(--gold);color:#fff;font-weight:700;text-align:right;padding-right:8px;font-family:'Plus Jakarta Sans',sans-serif;font-size:10px}
+  table.dlm tbody tr.total-row td{background:var(--navy2);color:#fff;font-weight:700}
+  table.dlm td.val{color:var(--navy2);font-weight:700}
+
+  @media print{
+    body{background:#fff}
+    .sheet{box-shadow:none;margin:0 auto;page-break-after:always}
+    .sheet:last-child{page-break-after:auto}
+  }
+  @page{size:A4;margin:0}`;
+  }
+
+  function proposalLogoBlock(variant) {
+    if (variant === 'white') {
+      return `<div class="logo-block"><img src="${PROPOSAL_LOGO_WHITE}" style="height:30px" alt="neo LIFE"><div class="logo-tagline en">SMART HOME SOLUTIONS</div></div>`;
+    }
+    return `<div class="logo"><img src="${PROPOSAL_LOGO_NAVY}" style="height:26px" alt="neo LIFE"></div>`;
+  }
+  function proposalFoot() {
+    return `<div class="pagefoot"><span class="en">AMAN TECHNOLOGY LLC · CR 1590328</span><span class="en">+968 94475556</span></div>`;
+  }
+
+  function proposalCoverPage(data) {
+    const projectName = ($('#projectName') && $('#projectName').value) || 'Untitled Project';
+    return `
+    <div class="sheet cover">
+      <div class="cover-lines"></div>
+      <div class="cover-top">${proposalLogoBlock('white')}</div>
+      <div class="cover-mid">
+        <div class="cover-eyebrow en">SMART HOME PROPOSAL</div>
+        <div class="cover-title">حماية ورفاهية<br>منزلكم <span class="accent">الذكي</span></div>
+        <div class="cover-sub">عرض تقديمي متكامل لحلول المنزل الذكي، مُعدّ خصيصًا وفق مخطط مشروعكم واحتياجاتكم.</div>
+      </div>
+      <div class="client-card">
+        <div><div class="lbl en">PREPARED FOR</div><div class="name">${propEsc(data.clientName || 'العميل')}</div></div>
+        <div class="meta">PROJECT: ${propEsc(projectName)}<br>DATE: ${propEnDate(data.date)}</div>
+      </div>
+      <div class="cover-bottom">
+        <span class="contact-footer"><b style="color:#fff">AMAN TECHNOLOGY LLC</b> · CR 1590328 · VAT OM1100531929<br>Muscat, Al Hail · +968 94475556</span>
+        <span class="en" style="font-size:9.5px;color:rgba(255,255,255,.5)">${propEsc(projectName)}</span>
+      </div>
+    </div>`;
+  }
+
+  function proposalIntroPage() {
+    return `
+    <div class="sheet">
+      <div class="intro-head">
+        ${proposalLogoBlock('navy')}
+        <div class="eyebrow en" style="margin-top:14px">INTRODUCTION &amp; SCOPE OF WORK</div>
+        <h1>مقدمة ونطاق العمل</h1>
+      </div>
+      <div class="intro-text">
+        بالإشارة إلى استفساركم بخصوص متطلبات أتمتة المنزل الذكي لفيلتكم الخاصة، يسرّنا أن نقدّم لكم عرضنا لتوريد وتركيب وبرمجة نظام منزل ذكي متكامل.
+        يهدف الحل المقترح إلى الارتقاء بأسلوب حياتكم من خلال مستويات أعلى من الراحة والرفاهية والأمان، مع تحكّم فعّال في مختلف أنظمة المنزل عبر منصة مركزية متكاملة وسهلة الاستخدام.
+      </div>
+      <div class="scope-grid">
+        <div class="scope-col">
+          <h3>نظام المنزل الذكي KNX <span class="tag en">WIRED SYSTEM</span></h3>
+          <div class="scope-item"><span class="ltr">A</span>التحكم بالإضاءة الداخلية والخارجية (تشغيل / إيقاف)</div>
+          <div class="scope-item"><span class="ltr">B</span>التحكم بالمراوح والسخانات</div>
+          <div class="scope-item"><span class="ltr">C</span>التحكم بالستائر (باستثناء توريد المحرك)</div>
+          <div class="scope-item"><span class="ltr">D</span>التحكم بالتكييف</div>
+          <div class="scope-item"><span class="ltr">E</span>حساسات الحركة</div>
+          <div class="scope-item"><span class="ltr">F</span>قفل الباب الرئيسي الذكي</div>
+          <div class="scope-item"><span class="ltr">G</span>التحكم بالبوابات الخارجية</div>
+          <div class="scope-item"><span class="ltr">H</span>توريد كابلات KNX الذكية</div>
+        </div>
+        <div class="scope-col">
+          <h3>أنظمة ELV <span class="tag en">LOW CURRENT</span></h3>
+          <div class="scope-item"><span class="ltr">A</span>نظام المراقبة (كاميرات داخلية وخارجية)</div>
+          <div class="scope-item"><span class="ltr">B</span>نظام الاتصال الداخلي عبر IP</div>
+          <div class="scope-item"><span class="ltr">C</span>نظام تغطية الواي فاي</div>
+          <div class="scope-item"><span class="ltr">D</span>نظام الصوت المحيطي</div>
+          <div class="scope-item"><span class="ltr">E</span>توريد كابلات ELV (CAT6 وكابلات الصوت)</div>
+        </div>
+      </div>
+      ${proposalFoot()}
+    </div>`;
+  }
+
+  function proposalNetworkPage(data) {
+    const active = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0);
+    const jsData = active.map(c => ({ label: c.label, cnt: `${data.catTotals[c.key]} ${data.catTotals[c.key] === 1 ? 'جهاز' : 'أجهزة'}`, icon: c.icon }));
+    const html = `
+    <div class="sheet">
+      <div class="ov-head">
+        ${proposalLogoBlock('navy')}
+        <div class="eyebrow en" style="margin-top:14px">PROJECT SCOPE</div>
+        <h1>منزل واحد، تحكّم شامل</h1>
+        <p>الأنظمة الذكية المتكاملة ضمن هذا المشروع</p>
+      </div>
+      <div class="net-wrap" id="netWrap">
+        <svg id="netSvg" width="480" height="480" viewBox="0 0 480 480" style="position:absolute;inset:0;z-index:1"></svg>
+        <div class="net-center">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="1.6"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 001 1h3v-6h6v6h3a1 1 0 001-1v-9"/></svg>
+          <b>neo LIFE<br>HUB</b>
+        </div>
+      </div>
+      ${proposalFoot()}
+    </div>`;
+    const script = `
+  (function(){
+    const data = ${JSON.stringify(jsData)};
+    const cx=240, cy=240, R=172;
+    const n = data.length || 1;
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.getElementById('netSvg');
+    const wrap = document.getElementById('netWrap');
+    data.forEach((d,i)=>{
+      const angle = -90 + i*(360/n);
+      const rad = angle*Math.PI/180;
+      const nx = cx + R*Math.cos(rad);
+      const ny = cy + R*Math.sin(rad);
+      const ix = cx + 60*Math.cos(rad);
+      const iy = cy + 60*Math.sin(rad);
+      const ox = nx - 32*Math.cos(rad);
+      const oy = ny - 32*Math.sin(rad);
+      const line = document.createElementNS(ns,'line');
+      line.setAttribute('x1', ix); line.setAttribute('y1', iy);
+      line.setAttribute('x2', ox); line.setAttribute('y2', oy);
+      line.setAttribute('stroke', '#c9b78a'); line.setAttribute('stroke-width', '1.6');
+      line.setAttribute('stroke-dasharray', '1,6'); line.setAttribute('stroke-linecap', 'round');
+      svg.appendChild(line);
+      const dot = document.createElementNS(ns,'circle');
+      dot.setAttribute('cx', ix); dot.setAttribute('cy', iy); dot.setAttribute('r','3.2');
+      dot.setAttribute('fill', '#D4A84B');
+      svg.appendChild(dot);
+      const node = document.createElement('div');
+      node.className = 'net-node';
+      node.style.left = (nx-54) + 'px';
+      node.style.top = (ny-32) + 'px';
+      node.innerHTML = '<div class="circ"><span class="cnt">' + d.cnt + '</span><svg viewBox="0 0 24 24" fill="#14213D" stroke="#14213D">' + d.icon + '</svg></div><b>' + d.label + '</b>';
+      wrap.appendChild(node);
+    });
+  })();`;
+    return { html, script };
+  }
+
+  function proposalSystemsListPage(data, groupKey, titleAr, eyebrow) {
+    const cats = PROPOSAL_CATEGORIES.filter(c => c.group === groupKey && data.catTotals[c.key] > 0);
+    if (!cats.length) return '';
+    const cards = cats.map((c, i) => `
+      <div class="mcard">
+        <div class="num">${String(i + 1).padStart(2, '0')}</div>
+        <div class="ic"><svg viewBox="0 0 24 24">${c.icon}</svg></div>
+        <div class="tx"><b>${propEsc(c.label)}</b></div>
+        <div class="cnt">${data.catTotals[c.key]} نقطة/جهاز</div>
+      </div>`).join('');
+    return `
+    <div class="sheet">
+      <div class="sl-head">
+        ${proposalLogoBlock('navy')}
+        <div class="eyebrow en" style="margin-top:14px">${eyebrow}</div>
+        <h1>${propEsc(titleAr)}</h1>
+      </div>
+      <div class="sl-list">${cards}</div>
+      ${proposalFoot()}
+    </div>`;
+  }
+
+  // Paginates the room x category matrix into print-sized .sheet pages (~24 rows each),
+  // the same way the reference estimate splits this table across pages when it runs long.
+  function proposalMatrixPages(data) {
+    const cols = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0);
+    if (!cols.length || !data.matrix.length) return [];
+    const theadHtml = `<thead><tr><th class="area-h">المنطقة</th>${cols.map(c => `<th>${propEsc(c.label)}</th>`).join('')}</tr></thead>`;
+    const items = [];
+    data.matrix.forEach(f => {
+      items.push({ type: 'floor', label: f.floorName });
+      f.rows.forEach(r => items.push({ type: 'row', zoneName: r.zoneName, counts: r.counts }));
+    });
+    items.push({ type: 'total' });
+    const MAX_ROWS = 24;
+    const pages = [];
+    let current = [];
+    items.forEach(item => {
+      if (current.length >= MAX_ROWS && item.type !== 'total') { pages.push(current); current = []; }
+      current.push(item);
+    });
+    if (current.length) pages.push(current);
+    return pages.map((pageItems, pi) => {
+      const rowsHtml = pageItems.map(item => {
+        if (item.type === 'floor') return `<tr class="floor-row"><td colspan="${cols.length + 1}">${propEsc(item.label)}</td></tr>`;
+        if (item.type === 'total') {
+          const cells = cols.map(c => `<td>${data.catTotals[c.key]}</td>`).join('');
+          return `<tr class="total-row"><td class="area">الإجمالي · TOTAL</td>${cells}</tr>`;
+        }
+        const cells = cols.map(c => {
+          const v = item.counts[c.key];
+          return v ? `<td class="val">${v}</td>` : `<td>–</td>`;
+        }).join('');
+        return `<tr><td class="area">${propEsc(item.zoneName)}</td>${cells}</tr>`;
+      }).join('');
+      return `
+    <div class="sheet">
+      <div class="dlm-head">
+        ${proposalLogoBlock('navy')}
+        <div class="eyebrow en" style="margin-top:12px">SMART DEVICE LOCATION</div>
+        <h1>جدول توزيع الأجهزة على الفراغات${pages.length > 1 ? ` (${pi + 1}/${pages.length})` : ''}</h1>
+      </div>
+      <div class="dlm-wrap">
+        <table class="dlm">${theadHtml}<tbody>${rowsHtml}</tbody></table>
+      </div>
+      ${proposalFoot()}
+    </div>`;
+    });
+  }
+
+  function proposalPricePage(data) {
+    const hasPricing = data.subtotal > 0;
+    const rows = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0 && data.catPrice[c.key] > 0)
+      .map(c => `<div class="pr-row"><span>${propEsc(c.label)}</span><span>${propMoney(data.catPrice[c.key])} ر.ع</span></div>`).join('');
+    return `
+    <div class="sheet">
+      <div class="pr-head">
+        ${proposalLogoBlock('navy')}
+        <div class="eyebrow en" style="margin-top:14px">INVESTMENT SUMMARY</div>
+        <h1>ملخص الأسعار</h1>
+      </div>
+      <div class="pr-table">
+        ${hasPricing ? rows + `
+        <div class="pr-row"><span>الإجمالي قبل الضريبة</span><span>${propMoney(data.subtotal)} ر.ع</span></div>
+        <div class="pr-row"><span>ضريبة القيمة المضافة (5%)</span><span>${propMoney(data.vat)} ر.ع</span></div>
+        <div class="pr-row total"><span>الإجمالي شامل الضريبة</span><span>${propMoney(data.total)} ر.ع</span></div>` : `<div class="pr-row"><span>الأسعار غير متوفرة في الكتالوج لهذه الأصناف</span><span>—</span></div>`}
+      </div>
+      <div class="thanks">نشكركم على ثقتكم بـ <b>neo LIFE</b>، ونتطلع للعمل معكم على جعل منزلكم أكثر ذكاءً وراحة وأمانًا.</div>
+      ${proposalFoot()}
+    </div>`;
+  }
+
+  function buildProposalHtml(data) {
+    const net = proposalNetworkPage(data);
+    const pages = [
+      proposalCoverPage(data),
+      proposalIntroPage(),
+      net.html,
+      proposalSystemsListPage(data, 'knx', 'الأنظمة السلكية KNX', 'KNX WIRED SYSTEMS'),
+      proposalSystemsListPage(data, 'elv', 'أنظمة ELV (التيار المنخفض)', 'ELV LOW-CURRENT SYSTEMS'),
+      ...proposalMatrixPages(data),
+      proposalPricePage(data)
+    ].filter(Boolean);
+    const projectName = ($('#projectName') && $('#projectName').value) || 'Untitled Project';
+    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>${propEsc(projectName)} — Smart Home Proposal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>${proposalCss()}</style>
+</head><body>
+<div class="pagewrap">${pages.join('\n')}</div>
+<script>${net.script}</script>
+</body></html>`;
+  }
+
+  function generateProposal() {
+    const hasDevices = floors.some(f => (f.placements || []).length);
+    if (!hasDevices) {
+      alert('لا توجد أجهزة موضوعة في المشروع بعد. ضع الأجهزة على المخطط أولاً ثم أعد المحاولة.');
+      return;
+    }
+    const clientName = prompt('اسم العميل (سيظهر على غلاف العرض التقديمي):', '');
+    if (clientName === null) return;
+    const data = buildProposalData(clientName.trim());
+    const html = buildProposalHtml(data);
+    const w = window.open('', '_blank');
+    if (!w) { alert('تم حظر فتح نافذة جديدة. فعّل النوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.'); return; }
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    w.addEventListener('load', () => setTimeout(() => w.print(), 500));
+  }
+
 
   init();
 })();
