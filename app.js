@@ -2490,7 +2490,6 @@
     $('#closeProposalModal').addEventListener('click', closeProposalModal);
     $('#proposalOverlay').addEventListener('click', (e) => { if (e.target.id === 'proposalOverlay') closeProposalModal(); });
     $('#btnProposalConfirm').addEventListener('click', confirmGenerateProposal);
-    $('#proposalClientName').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmGenerateProposal(); });
 
     $('#btnExportCsv').addEventListener('click', openCsv);
     $('#closeCsv').addEventListener('click', () => $('#csvOverlay').classList.add('hidden'));
@@ -3716,8 +3715,6 @@
       alert('لا توجد أجهزة موضوعة في المشروع بعد. ضع الأجهزة على المخطط أولاً ثم أعد المحاولة.');
       return;
     }
-    const input = $('#proposalClientName');
-    input.value = '';
     // Commissioning only makes sense for a system group the project actually uses, so its price
     // field is only shown when that group has at least one placement — same test buildProposalData
     // itself uses to decide whether to include the charge.
@@ -3736,7 +3733,6 @@
     $('#svcCommissionKnx').value = commissioningPrices.lighting || '';
     $('#svcCommissionElv').value = commissioningPrices.security || '';
     $('#proposalOverlay').classList.remove('hidden');
-    setTimeout(() => input.focus(), 50);
   }
   function closeProposalModal() {
     $('#proposalOverlay').classList.add('hidden');
@@ -3754,7 +3750,9 @@
       ? '<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>Preparing…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">Preparing your proposal…</body></html>'
       : '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جارِ التجهيز…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">جارِ تجهيز العرض التقديمي…</body></html>';
     w.document.write(placeholder);
-    const clientName = ($('#proposalClientName').value || '').trim();
+    // Client name = project name: the project itself is named after the client, so there's
+    // nothing extra for the engineer to type here.
+    const clientName = (($('#projectName') && $('#projectName').value) || '').trim();
     // Keep the shared commissioningPrices (also used by the Legend panel and CSV export) in
     // sync with whatever was typed here, so the engineer only enters each price once.
     const knxPriceStr = ($('#svcCommissionKnx').value || '').trim();

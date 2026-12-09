@@ -175,8 +175,7 @@
   #replaceSearch{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
   #replaceList{max-height:260px;overflow-y:auto}
 
-  /* ---- Smart Home Proposal client-name modal ---- */
-  #proposalClientName{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin:10px 0;font-size:14px}
+  /* ---- Smart Home Proposal modal ---- */
 
   /* ---- Accessories inside popup ---- */
   #accessorySearch{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
@@ -619,8 +618,7 @@
   <div class="popup bigmodal" style="width:420px">
     <button class="closeModal" id="closeProposalModal"><i class="fa-solid fa-xmark"></i></button>
     <h2>توليد عرض تقديمي</h2>
-    <div class="sub">اسم العميل سيظهر على غلاف العرض التقديمي</div>
-    <input id="proposalClientName" placeholder="اسم العميل">
+    <div class="sub">سيظهر اسم المشروع على غلاف العرض التقديمي</div>
     <div class="printopts" style="margin:4px 0 10px">
       <label><input type="radio" name="proposalLang" value="ar" checked> العربية</label>
       <label><input type="radio" name="proposalLang" value="en"> English</label>
