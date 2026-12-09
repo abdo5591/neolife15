@@ -1606,6 +1606,10 @@
       const parentR = panel.offsetParent.getBoundingClientRect();
       startLeft = r.left - parentR.left; startTop = r.top - parentR.top;
       startX = e.clientX; startY = e.clientY;
+      // Freeze the current rendered height before dropping the CSS top+bottom anchor that was
+      // producing it (the panel's default "docked, full height" shape) — otherwise it would
+      // collapse to its content height the instant a drag starts.
+      panel.style.height = r.height + 'px';
       panel.style.left = startLeft + 'px'; panel.style.top = startTop + 'px'; panel.style.bottom = 'auto';
       e.preventDefault();
     });

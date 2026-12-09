@@ -86,8 +86,8 @@
   /* ---- Device Legend — a small floating card docked in a corner of the drawing itself, not a
      full-width fixed drawer: it only covers a small part of the plan, can be resized (drag its
      bottom-right corner) and dragged by its header to anywhere over the canvas. ---- */
-  #legendPanel{position:absolute;left:16px;bottom:16px;width:300px;height:280px;min-width:230px;min-height:150px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);resize:both;overflow:hidden;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;z-index:15;padding:9px 10px 8px}
-  #legendPanel.legend-collapsed{height:auto!important;width:230px;resize:none}
+  #legendPanel{position:absolute;left:16px;top:16px;bottom:16px;width:300px;min-width:230px;min-height:150px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);resize:horizontal;overflow:hidden;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);display:flex;flex-direction:column;z-index:15;padding:9px 10px 8px}
+  #legendPanel.legend-collapsed{height:auto!important;bottom:auto!important;width:230px;resize:none}
   #legendPanel.legend-collapsed #legendTabs,#legendPanel.legend-collapsed #legendBody,#legendPanel.legend-collapsed .legend-actions{display:none}
   #legendPanel .legend-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:4px;cursor:move;user-select:none}
   #legendPanel .legend-head h2{margin:0;font-size:12.5px}
@@ -101,9 +101,9 @@
   #legendPanel table.legend th{padding:3px 4px;font-size:8.5px}
   #legendPanel table.legend td{padding:3px 4px;font-size:10px}
   #legendPanel table.legend img,#legendPanel .legend .noimg{width:20px;height:20px;border-radius:4px}
-  #legendPanel .legend-actions{flex-wrap:wrap;gap:4px;margin-top:5px}
-  #legendPanel .legend-actions .btn{flex:0 0 auto;font-size:9.5px;padding:4px 7px}
-  #legendPanel .printopts{font-size:9px;display:flex;gap:6px;flex-wrap:wrap}
+  #legendPanel .legend-actions{flex-wrap:wrap;gap:6px;margin-top:7px}
+  #legendPanel .legend-actions .btn{flex:0 0 auto;font-size:13px;padding:7px 11px}
+  #legendPanel .printopts{font-size:12px;display:flex;gap:8px;flex-wrap:wrap}
   .legend-row{cursor:pointer}
   .legend-row:hover{background:#eff6ff}
   .printopts{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--ink-2);margin-inline-start:auto}
