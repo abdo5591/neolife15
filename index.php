@@ -607,6 +607,10 @@
     <h2>توليد عرض تقديمي</h2>
     <div class="sub">اسم العميل سيظهر على غلاف العرض التقديمي</div>
     <input id="proposalClientName" placeholder="اسم العميل">
+    <div class="printopts" style="margin:4px 0 10px">
+      <label><input type="radio" name="proposalLang" value="ar" checked> العربية</label>
+      <label><input type="radio" name="proposalLang" value="en"> English</label>
+    </div>
     <div class="legend-actions">
       <button class="btn gold" id="btnProposalConfirm"><i class="fa-solid fa-file-invoice"></i> توليد العرض</button>
     </div>

@@ -2620,130 +2620,166 @@
   // A system id not listed here (or a code not filed under any system yet) is left out of
   // the proposal — same philosophy as the legend's "organized systems" rule.
   const PROPOSAL_CATEGORIES = [
-    {
-        "key": "lighting",
-        "label": "الإضاءة والمفاتيح الذكية",
-        "group": "knx",
-        "icon": "<path d=\"M9 21h6v-1H9v1zm3-19a6 6 0 00-3.4 10.9c.6.4.9 1.1.9 1.9v.2h5v-.2c0-.8.3-1.5.9-1.9A6 6 0 0012 2z\"/>",
-        "systems": [
-            "sys_cl_4gang_a",
-            "sys_cl_g32",
-            "sys_cl_4gang_b",
-            "sys_cl_g31"
-        ]
-    },
-    {
-        "key": "fans_heaters",
-        "label": "المراوح والسخانات",
-        "group": "knx",
-        "icon": "<path d=\"M12 2a4 4 0 00-4 4c0 1.9 1.2 3 2 3.5L12 12l2-2.5c.8-.5 2-1.6 2-3.5a4 4 0 00-4-4zM4 12a4 4 0 004 4c1.9 0 3-1.2 3.5-2L12 12l-2.5-2c-.5-.8-1.6-2-3.5-2a4 4 0 00-4 4zm16 0a4 4 0 00-4-4c-1.9 0-3 1.2-3.5 2L12 12l2.5 2c.5.8 1.6 2 3.5 2a4 4 0 004-4zM12 22a4 4 0 004-4c0-1.9-1.2-3-2-3.5L12 12l-2 2.5c-.8.5-2 1.6-2 3.5a4 4 0 004 4z\"/>",
-        "systems": [
-            "sys_cl_waterheater"
-        ]
-    },
-    {
-        "key": "curtains",
-        "label": "التحكم بالستائر",
-        "group": "knx",
-        "icon": "<path d=\"M4 5h16v12H4z\" opacity=\".3\"/><path d=\"M8 20h8M9 17v3M15 17v3\" stroke=\"currentColor\" stroke-width=\"1.6\" fill=\"none\"/>",
-        "systems": [
-            "sys_cl_curtain",
-            "sys_cl_curtaintrack"
-        ]
-    },
-    {
-        "key": "ac",
-        "label": "التحكم بالتكييف",
-        "group": "knx",
-        "icon": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
-        "systems": [
-            "sys_cl_screenthermo",
-            "sys_cl_thermo",
-            "sys_cl_ir22"
-        ]
-    },
-    {
-        "key": "motion",
-        "label": "حساسات الحركة والسلامة",
-        "group": "knx",
-        "icon": "<path d=\"M12 2a10 10 0 00-7 17l2-2a7 7 0 1110 0l2 2a10 10 0 00-7-17z\"/><circle cx=\"12\" cy=\"12\" r=\"2.3\"/>",
-        "systems": [
-            "sys_cl_motionsensor",
-            "sys_cl_gassensor",
-            "sys_cl_smokesensor"
-        ]
-    },
-    {
-        "key": "lock",
-        "label": "القفل الذكي للباب الرئيسي",
-        "group": "knx",
-        "icon": "<path d=\"M6 10V8a6 6 0 1112 0v2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"5\" y=\"10\" width=\"14\" height=\"10\" rx=\"2\"/>",
-        "systems": [
-            "sys_cl_sl50lock"
-        ]
-    },
-    {
-        "key": "gate",
-        "label": "التحكم بالبوابات الخارجية",
-        "group": "knx",
-        "icon": "<path d=\"M3 21V5l9-2 9 2v16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M12 3v18M3 21h18\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
-        "systems": [
-            "sys_sn_strikerlock"
-        ]
-    },
-    {
-        "key": "screens",
-        "label": "الشاشات ولوحات التحكم",
-        "group": "knx",
-        "icon": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><line x1=\"10\" y1=\"19\" x2=\"14\" y2=\"19\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
-        "systems": [
-            "sys_cl_hypanel8",
-            "sys_cl_hypanel10",
-            "sys_cl_hypanel12"
-        ]
-    },
-    {
-        "key": "surveillance",
-        "label": "نظام المراقبة",
-        "group": "elv",
-        "icon": "<path d=\"M4 7h3l1.5-2h7L17 7h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>",
-        "systems": [
-            "sys_sn_outdoorcam4mp",
-            "sys_sn_outdoorcam8mp",
-            "sys_sn_indoorcam4mp"
-        ]
-    },
-    {
-        "key": "intercom",
-        "label": "الاتصال الداخلي الذكي",
-        "group": "elv",
-        "icon": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"8\" r=\"1.3\"/>",
-        "systems": [
-            "sys_sn_outdoorintercom",
-            "sys_sn_screenintercom"
-        ]
-    },
-    {
-        "key": "wifi",
-        "label": "تغطية الواي فاي",
-        "group": "elv",
-        "icon": "<path d=\"M3 9a13 13 0 0118 0\" fill=\"none\" stroke-width=\"1.6\" stroke=\"currentColor\"/><path d=\"M6.5 12.5a8 8 0 0111 0\" fill=\"none\" stroke-width=\"1.6\" stroke=\"currentColor\"/><circle cx=\"12\" cy=\"17\" r=\"1.4\"/>",
-        "systems": [
-            "sys_sn_accesspoint",
-            "sys_sn_wallaccesspoint"
-        ]
-    },
-    {
-        "key": "sound",
-        "label": "النظام الصوتي",
-        "group": "elv",
-        "icon": "<path d=\"M9 18V6l10-2v12\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.4\"/><circle cx=\"16.5\" cy=\"16\" r=\"2.4\"/>",
-        "systems": [
-            "sys_sn_amplifier",
-            "sys_sn_speaker"
-        ]
-    }
-];
+      {
+          "key": "lighting",
+          "group": "knx",
+          "label": {
+              "ar": "الإضاءة والمفاتيح الذكية",
+              "en": "Lighting & Smart Switches"
+          },
+          "icon": "<path d=\"M9 21h6v-1H9v1zm3-19a6 6 0 00-3.4 10.9c.6.4.9 1.1.9 1.9v.2h5v-.2c0-.8.3-1.5.9-1.9A6 6 0 0012 2z\"/>",
+          "systems": [
+              "sys_cl_4gang_a",
+              "sys_cl_g32",
+              "sys_cl_4gang_b",
+              "sys_cl_g31"
+          ]
+      },
+      {
+          "key": "fans_heaters",
+          "group": "knx",
+          "label": {
+              "ar": "المراوح والسخانات",
+              "en": "Fans & Water Heaters"
+          },
+          "icon": "<path d=\"M12 2a4 4 0 00-4 4c0 1.9 1.2 3 2 3.5L12 12l2-2.5c.8-.5 2-1.6 2-3.5a4 4 0 00-4-4zM4 12a4 4 0 004 4c1.9 0 3-1.2 3.5-2L12 12l-2.5-2c-.5-.8-1.6-2-3.5-2a4 4 0 00-4 4zm16 0a4 4 0 00-4-4c-1.9 0-3 1.2-3.5 2L12 12l2.5 2c.5.8 1.6 2 3.5 2a4 4 0 004-4zM12 22a4 4 0 004-4c0-1.9-1.2-3-2-3.5L12 12l-2 2.5c-.8.5-2 1.6-2 3.5a4 4 0 004 4z\"/>",
+          "systems": [
+              "sys_cl_waterheater"
+          ]
+      },
+      {
+          "key": "curtains",
+          "group": "knx",
+          "label": {
+              "ar": "التحكم بالستائر",
+              "en": "Curtain Control"
+          },
+          "icon": "<path d=\"M4 5h16v12H4z\" opacity=\".3\"/><path d=\"M8 20h8M9 17v3M15 17v3\" stroke=\"currentColor\" stroke-width=\"1.6\" fill=\"none\"/>",
+          "systems": [
+              "sys_cl_curtain",
+              "sys_cl_curtaintrack"
+          ]
+      },
+      {
+          "key": "ac",
+          "group": "knx",
+          "label": {
+              "ar": "التحكم بالتكييف",
+              "en": "AC Control"
+          },
+          "icon": "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4\" stroke=\"currentColor\" stroke-width=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+          "systems": [
+              "sys_cl_screenthermo",
+              "sys_cl_thermo",
+              "sys_cl_ir22"
+          ]
+      },
+      {
+          "key": "motion",
+          "group": "knx",
+          "label": {
+              "ar": "حساسات الحركة والسلامة",
+              "en": "Motion & Safety Sensors"
+          },
+          "icon": "<path d=\"M12 2a10 10 0 00-7 17l2-2a7 7 0 1110 0l2 2a10 10 0 00-7-17z\"/><circle cx=\"12\" cy=\"12\" r=\"2.3\"/>",
+          "systems": [
+              "sys_cl_motionsensor",
+              "sys_cl_gassensor",
+              "sys_cl_smokesensor"
+          ]
+      },
+      {
+          "key": "lock",
+          "group": "knx",
+          "label": {
+              "ar": "القفل الذكي للباب الرئيسي",
+              "en": "Smart Main Door Lock"
+          },
+          "icon": "<path d=\"M6 10V8a6 6 0 1112 0v2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><rect x=\"5\" y=\"10\" width=\"14\" height=\"10\" rx=\"2\"/>",
+          "systems": [
+              "sys_cl_sl50lock"
+          ]
+      },
+      {
+          "key": "gate",
+          "group": "knx",
+          "label": {
+              "ar": "التحكم بالبوابات الخارجية",
+              "en": "Outdoor Gate Control"
+          },
+          "icon": "<path d=\"M3 21V5l9-2 9 2v16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M12 3v18M3 21h18\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+          "systems": [
+              "sys_sn_strikerlock"
+          ]
+      },
+      {
+          "key": "screens",
+          "group": "knx",
+          "label": {
+              "ar": "الشاشات ولوحات التحكم",
+              "en": "Control Screens & Keypads"
+          },
+          "icon": "<rect x=\"5\" y=\"3\" width=\"14\" height=\"18\" rx=\"2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><line x1=\"10\" y1=\"19\" x2=\"14\" y2=\"19\" stroke=\"currentColor\" stroke-width=\"1.6\"/>",
+          "systems": [
+              "sys_cl_hypanel8",
+              "sys_cl_hypanel10",
+              "sys_cl_hypanel12"
+          ]
+      },
+      {
+          "key": "surveillance",
+          "group": "elv",
+          "label": {
+              "ar": "نظام المراقبة",
+              "en": "CCTV Surveillance"
+          },
+          "icon": "<path d=\"M4 7h3l1.5-2h7L17 7h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V8a1 1 0 011-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>",
+          "systems": [
+              "sys_sn_outdoorcam4mp",
+              "sys_sn_outdoorcam8mp",
+              "sys_sn_indoorcam4mp"
+          ]
+      },
+      {
+          "key": "intercom",
+          "group": "elv",
+          "label": {
+              "ar": "الاتصال الداخلي الذكي",
+              "en": "Smart IP Intercom"
+          },
+          "icon": "<rect x=\"7\" y=\"3\" width=\"10\" height=\"18\" rx=\"2\"/><circle cx=\"12\" cy=\"8\" r=\"1.3\"/>",
+          "systems": [
+              "sys_sn_outdoorintercom",
+              "sys_sn_screenintercom"
+          ]
+      },
+      {
+          "key": "wifi",
+          "group": "elv",
+          "label": {
+              "ar": "تغطية الواي فاي",
+              "en": "Wi-Fi Coverage"
+          },
+          "icon": "<path d=\"M3 9a13 13 0 0118 0\" fill=\"none\" stroke-width=\"1.6\" stroke=\"currentColor\"/><path d=\"M6.5 12.5a8 8 0 0111 0\" fill=\"none\" stroke-width=\"1.6\" stroke=\"currentColor\"/><circle cx=\"12\" cy=\"17\" r=\"1.4\"/>",
+          "systems": [
+              "sys_sn_accesspoint",
+              "sys_sn_wallaccesspoint"
+          ]
+      },
+      {
+          "key": "sound",
+          "group": "elv",
+          "label": {
+              "ar": "النظام الصوتي",
+              "en": "Sound System"
+          },
+          "icon": "<path d=\"M9 18V6l10-2v12\"/><circle cx=\"6.5\" cy=\"18\" r=\"2.4\"/><circle cx=\"16.5\" cy=\"16\" r=\"2.4\"/>",
+          "systems": [
+              "sys_sn_amplifier",
+              "sys_sn_speaker"
+          ]
+      }
+  ];
   const proposalCategoryBySystemId = {};
   PROPOSAL_CATEGORIES.forEach(c => c.systems.forEach(sid => { proposalCategoryBySystemId[sid] = c.key; }));
 
@@ -2763,7 +2799,7 @@
 
   // Walks every floor's placements, resolves each to a category + room (via zoneForPoint,
   // the same lookup the legend uses), and totals everything project-wide.
-  function buildProposalData(clientName) {
+  function buildProposalData(clientName, lang) {
     const catTotals = {}, catPrice = {}, catItems = {};
     PROPOSAL_CATEGORIES.forEach(c => { catTotals[c.key] = 0; catPrice[c.key] = 0; catItems[c.key] = {}; });
     const matrix = [];
@@ -2785,7 +2821,7 @@
           grandTotal += price * p.qty;
           addItem(cat, p.code, p.qty, price, c ? c.name : p.code);
           const z = zoneForPoint(floor, p.x, p.y);
-          const zoneName = z ? z.name : 'غير مخصص';
+          const zoneName = z ? z.name : (lang === 'en' ? 'Unassigned' : 'غير مخصص');
           if (!roomsMap[zoneName]) roomsMap[zoneName] = {};
           roomsMap[zoneName][cat] = (roomsMap[zoneName][cat] || 0) + p.qty;
         }
@@ -2816,7 +2852,7 @@
     });
     const vat = grandTotal * 0.05;
     return {
-      clientName: clientName || '', catTotals, catPrice, catItems, matrix,
+      clientName: clientName || '', lang: (lang === 'en' ? 'en' : 'ar'), catTotals, catPrice, catItems, matrix,
       subtotal: grandTotal, vat, total: grandTotal + vat, date: new Date()
     };
   }
@@ -2955,28 +2991,161 @@
   table.dlm tbody tr.total-row td{background:var(--navy2);color:#fff;font-weight:700}
   table.dlm td.val{color:var(--navy2);font-weight:700}
 
-  /* Chrome/print dialogs strip background colors and images by default unless told to keep
-     them — without this, the navy cover, gold accents and shaded table rows all print as
-     plain white. Forces every element to print exactly as it renders on screen. */
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
   @media print{
     body{background:#fff}
-    /* .pagewrap's padding is only for comfortable on-screen scrolling; left in place for
-       print it adds 30px before the first page and 80px after the last, which spills onto
-       an extra, mostly-blank trailing page since each .sheet already fills a full A4 page. */
     .pagewrap{padding:0;max-width:none;margin:0}
-    /* min-height let a sheet grow past one page if its content ran long, with the overflow
-       spilling onto a new (nearly blank) page instead of being contained. A strict height
-       with overflow hidden guarantees exactly one page per .sheet. */
     .sheet{height:297mm;min-height:0;overflow:hidden;box-shadow:none;margin:0 auto;page-break-after:always}
     .sheet:last-child{page-break-after:auto}
   }
-  @page{size:A4;margin:0}`;
+  @page{size:A4;margin:0}
+`;
   }
 
-  function proposalLogoBlock(variant) {
+  // Static per-language strings used across the document's pages (headings, labels, static
+  // scope-of-work copy, price-summary labels, etc). A category's own label and its bullets
+  // live alongside it in PROPOSAL_CATEGORIES / PROPOSAL_BULLETS instead, each keyed the same way.
+  const PROPOSAL_STR = {
+      "ar": {
+          "dir": "rtl",
+          "htmlLang": "ar",
+          "bodyFont": "'IBM Plex Sans Arabic','Plus Jakarta Sans',sans-serif",
+          "coverTitleHtml": "حماية ورفاهية<br>منزلكم <span class=\"accent\">الذكي</span>",
+          "coverSub": "عرض تقديمي متكامل لحلول المنزل الذكي، مُعدّ خصيصًا وفق مخطط مشروعكم واحتياجاتكم.",
+          "preparedFor": "PREPARED FOR",
+          "projectLabel": "PROJECT",
+          "dateLabel": "DATE",
+          "introEyebrow": "INTRODUCTION &amp; SCOPE OF WORK",
+          "introH1": "مقدمة ونطاق العمل",
+          "introText": "بالإشارة إلى استفساركم بخصوص متطلبات أتمتة المنزل الذكي لفيلتكم الخاصة، يسرّنا أن نقدّم لكم عرضنا لتوريد وتركيب وبرمجة نظام منزل ذكي متكامل. يهدف الحل المقترح إلى الارتقاء بأسلوب حياتكم من خلال مستويات أعلى من الراحة والرفاهية والأمان، مع تحكّم فعّال في مختلف أنظمة المنزل عبر منصة مركزية متكاملة وسهلة الاستخدام.",
+          "knxScopeTitle": "نظام المنزل الذكي KNX",
+          "knxScopeTag": "WIRED SYSTEM",
+          "knxScopeItems": [
+              "التحكم بالإضاءة الداخلية والخارجية (تشغيل / إيقاف)",
+              "التحكم بالمراوح والسخانات",
+              "التحكم بالستائر (باستثناء توريد المحرك)",
+              "التحكم بالتكييف",
+              "حساسات الحركة",
+              "قفل الباب الرئيسي الذكي",
+              "التحكم بالبوابات الخارجية",
+              "توريد كابلات KNX الذكية"
+          ],
+          "elvScopeTitle": "أنظمة ELV",
+          "elvScopeTag": "LOW CURRENT",
+          "elvScopeItems": [
+              "نظام المراقبة (كاميرات داخلية وخارجية)",
+              "نظام الاتصال الداخلي عبر IP",
+              "نظام تغطية الواي فاي",
+              "نظام الصوت المحيطي",
+              "توريد كابلات ELV (CAT6 وكابلات الصوت)"
+          ],
+          "netEyebrow": "PROJECT SCOPE",
+          "netH1": "منزل واحد، تحكّم شامل",
+          "netP": "الأنظمة الذكية المتكاملة ضمن هذا المشروع",
+          "hubLabelHtml": "neo LIFE<br>HUB",
+          "deviceWord": "جهاز",
+          "devicesWord": "أجهزة",
+          "mcardUnit": "نقطة/جهاز",
+          "knxListEyebrow": "KNX WIRED SYSTEMS",
+          "knxListH1": "الأنظمة السلكية KNX",
+          "elvListEyebrow": "ELV LOW-CURRENT SYSTEMS",
+          "elvListH1": "أنظمة ELV (التيار المنخفض)",
+          "dlmEyebrow": "SMART DEVICE LOCATION",
+          "dlmH1": "جدول توزيع الأجهزة على الفراغات",
+          "areaCol": "المنطقة",
+          "totalRow": "الإجمالي · TOTAL",
+          "unassigned": "غير مخصص",
+          "sdUnit": "DEVICES / POINTS",
+          "devtblDevice": "الجهاز",
+          "devtblCode": "CODE",
+          "devtblQty": "الكمية",
+          "devtblPrice": "السعر",
+          "devtblTotal": "الإجمالي",
+          "sdTotalPrefix": "إجمالي النظام:",
+          "currency": "ر.ع",
+          "prEyebrow": "INVESTMENT SUMMARY",
+          "prH1": "ملخص الأسعار",
+          "subtotalLabel": "الإجمالي قبل الضريبة",
+          "vatLabel": "ضريبة القيمة المضافة (5%)",
+          "totalLabel": "الإجمالي شامل الضريبة",
+          "noPricing": "الأسعار غير متوفرة في الكتالوج لهذه الأصناف",
+          "thanks": "نشكركم على ثقتكم بـ <b>neo LIFE</b>، ونتطلع للعمل معكم على جعل منزلكم أكثر ذكاءً وراحة وأمانًا.",
+          "preparing": "جارِ تجهيز العرض التقديمي…",
+          "docTitleSuffix": "عرض تقديمي للمنزل الذكي"
+      },
+      "en": {
+          "dir": "ltr",
+          "htmlLang": "en",
+          "bodyFont": "'Plus Jakarta Sans','IBM Plex Sans Arabic',sans-serif",
+          "coverTitleHtml": "Protecting &amp; Elevating<br>Your <span class=\"accent\">Smart</span> Home",
+          "coverSub": "A complete smart home proposal, tailored to your project's own floor plan and requirements.",
+          "preparedFor": "PREPARED FOR",
+          "projectLabel": "PROJECT",
+          "dateLabel": "DATE",
+          "introEyebrow": "INTRODUCTION &amp; SCOPE OF WORK",
+          "introH1": "Introduction &amp; Scope of Work",
+          "introText": "Further to your enquiry regarding smart home automation requirements for your villa, we are pleased to present our proposal for the supply, installation and programming of a fully integrated smart home system. The proposed solution is designed to elevate your lifestyle through greater comfort, convenience and security, with effective control over the home's various systems through one integrated, easy-to-use central platform.",
+          "knxScopeTitle": "KNX Smart Home System",
+          "knxScopeTag": "WIRED SYSTEM",
+          "knxScopeItems": [
+              "Indoor &amp; outdoor lighting control (on / off)",
+              "Fan &amp; water heater control",
+              "Curtain control (motor supply excluded)",
+              "AC control",
+              "Motion sensors",
+              "Smart main door lock",
+              "Outdoor gate control",
+              "Supply of smart KNX cabling"
+          ],
+          "elvScopeTitle": "ELV Systems",
+          "elvScopeTag": "LOW CURRENT",
+          "elvScopeItems": [
+              "CCTV surveillance (indoor &amp; outdoor cameras)",
+              "IP-based intercom system",
+              "Wi-Fi coverage system",
+              "Ambient sound system",
+              "Supply of ELV cabling (CAT6 &amp; audio cables)"
+          ],
+          "netEyebrow": "PROJECT SCOPE",
+          "netH1": "One Home, Total Control",
+          "netP": "The integrated smart systems within this project",
+          "hubLabelHtml": "neo LIFE<br>HUB",
+          "deviceWord": "device",
+          "devicesWord": "devices",
+          "mcardUnit": "points/devices",
+          "knxListEyebrow": "KNX WIRED SYSTEMS",
+          "knxListH1": "KNX Wired Systems",
+          "elvListEyebrow": "ELV LOW-CURRENT SYSTEMS",
+          "elvListH1": "ELV Systems (Low Current)",
+          "dlmEyebrow": "SMART DEVICE LOCATION",
+          "dlmH1": "Device Location Matrix",
+          "areaCol": "Area",
+          "totalRow": "TOTAL",
+          "unassigned": "Unassigned",
+          "sdUnit": "DEVICES / POINTS",
+          "devtblDevice": "Device",
+          "devtblCode": "CODE",
+          "devtblQty": "Qty",
+          "devtblPrice": "Price",
+          "devtblTotal": "Total",
+          "sdTotalPrefix": "System total:",
+          "currency": "OMR",
+          "prEyebrow": "INVESTMENT SUMMARY",
+          "prH1": "Price Summary",
+          "subtotalLabel": "Subtotal (before VAT)",
+          "vatLabel": "VAT (5%)",
+          "totalLabel": "Total incl. VAT",
+          "noPricing": "Pricing not available in the catalog for these items",
+          "thanks": "Thank you for trusting <b>neo LIFE</b> — we look forward to working with you to make your home smarter, more comfortable and more secure.",
+          "preparing": "Preparing your proposal…",
+          "docTitleSuffix": "Smart Home Proposal"
+      }
+  };
+
+  function proposalLogoBlock(variant, lang) {
+    const tag = lang === 'en' ? 'SMART HOME SOLUTIONS' : 'SMART HOME SOLUTIONS';
     if (variant === 'white') {
-      return `<div class="logo-block"><img src="${PROPOSAL_LOGO_WHITE}" style="height:30px" alt="neo LIFE"><div class="logo-tagline en">SMART HOME SOLUTIONS</div></div>`;
+      return `<div class="logo-block"><img src="${PROPOSAL_LOGO_WHITE}" style="height:30px" alt="neo LIFE"><div class="logo-tagline en">${tag}</div></div>`;
     }
     return `<div class="logo"><img src="${PROPOSAL_LOGO_NAVY}" style="height:26px" alt="neo LIFE"></div>`;
   }
@@ -2985,19 +3154,20 @@
   }
 
   function proposalCoverPage(data) {
+    const S = PROPOSAL_STR[data.lang];
     const projectName = ($('#projectName') && $('#projectName').value) || 'Untitled Project';
     return `
     <div class="sheet cover">
       <div class="cover-lines"></div>
-      <div class="cover-top">${proposalLogoBlock('white')}</div>
+      <div class="cover-top">${proposalLogoBlock('white', data.lang)}</div>
       <div class="cover-mid">
         <div class="cover-eyebrow en">SMART HOME PROPOSAL</div>
-        <div class="cover-title">حماية ورفاهية<br>منزلكم <span class="accent">الذكي</span></div>
-        <div class="cover-sub">عرض تقديمي متكامل لحلول المنزل الذكي، مُعدّ خصيصًا وفق مخطط مشروعكم واحتياجاتكم.</div>
+        <div class="cover-title">${S.coverTitleHtml}</div>
+        <div class="cover-sub">${S.coverSub}</div>
       </div>
       <div class="client-card">
-        <div><div class="lbl en">PREPARED FOR</div><div class="name">${propEsc(data.clientName || 'العميل')}</div></div>
-        <div class="meta">PROJECT: ${propEsc(projectName)}<br>DATE: ${propEnDate(data.date)}</div>
+        <div><div class="lbl en">${S.preparedFor}</div><div class="name">${propEsc(data.clientName || (data.lang === 'en' ? 'Client' : 'العميل'))}</div></div>
+        <div class="meta">${S.projectLabel}: ${propEsc(projectName)}<br>${S.dateLabel}: ${propEnDate(data.date)}</div>
       </div>
       <div class="cover-bottom">
         <span class="contact-footer"><b style="color:#fff">AMAN TECHNOLOGY LLC</b> · CR 1590328 · VAT OM1100531929<br>Muscat, Al Hail · +968 94475556</span>
@@ -3006,37 +3176,28 @@
     </div>`;
   }
 
-  function proposalIntroPage() {
+  function proposalIntroPage(lang) {
+    const S = PROPOSAL_STR[lang];
+    const knxItems = S.knxScopeItems.map((t, i) => `<div class="scope-item"><span class="ltr">${String.fromCharCode(65 + i)}</span>${t}</div>`).join('');
+    const elvItems = S.elvScopeItems.map((t, i) => `<div class="scope-item"><span class="ltr">${String.fromCharCode(65 + i)}</span>${t}</div>`).join('');
     return `
     <div class="sheet">
       <div class="intro-head">
-        ${proposalLogoBlock('navy')}
-        <div class="eyebrow en" style="margin-top:14px">INTRODUCTION &amp; SCOPE OF WORK</div>
-        <h1>مقدمة ونطاق العمل</h1>
+        ${proposalLogoBlock('navy', lang)}
+        <div class="eyebrow en" style="margin-top:14px">${S.introEyebrow}</div>
+        <h1>${S.introH1}</h1>
       </div>
       <div class="intro-text">
-        بالإشارة إلى استفساركم بخصوص متطلبات أتمتة المنزل الذكي لفيلتكم الخاصة، يسرّنا أن نقدّم لكم عرضنا لتوريد وتركيب وبرمجة نظام منزل ذكي متكامل.
-        يهدف الحل المقترح إلى الارتقاء بأسلوب حياتكم من خلال مستويات أعلى من الراحة والرفاهية والأمان، مع تحكّم فعّال في مختلف أنظمة المنزل عبر منصة مركزية متكاملة وسهلة الاستخدام.
+        ${S.introText}
       </div>
       <div class="scope-grid">
         <div class="scope-col">
-          <h3>نظام المنزل الذكي KNX <span class="tag en">WIRED SYSTEM</span></h3>
-          <div class="scope-item"><span class="ltr">A</span>التحكم بالإضاءة الداخلية والخارجية (تشغيل / إيقاف)</div>
-          <div class="scope-item"><span class="ltr">B</span>التحكم بالمراوح والسخانات</div>
-          <div class="scope-item"><span class="ltr">C</span>التحكم بالستائر (باستثناء توريد المحرك)</div>
-          <div class="scope-item"><span class="ltr">D</span>التحكم بالتكييف</div>
-          <div class="scope-item"><span class="ltr">E</span>حساسات الحركة</div>
-          <div class="scope-item"><span class="ltr">F</span>قفل الباب الرئيسي الذكي</div>
-          <div class="scope-item"><span class="ltr">G</span>التحكم بالبوابات الخارجية</div>
-          <div class="scope-item"><span class="ltr">H</span>توريد كابلات KNX الذكية</div>
+          <h3>${S.knxScopeTitle} <span class="tag en">${S.knxScopeTag}</span></h3>
+          ${knxItems}
         </div>
         <div class="scope-col">
-          <h3>أنظمة ELV <span class="tag en">LOW CURRENT</span></h3>
-          <div class="scope-item"><span class="ltr">A</span>نظام المراقبة (كاميرات داخلية وخارجية)</div>
-          <div class="scope-item"><span class="ltr">B</span>نظام الاتصال الداخلي عبر IP</div>
-          <div class="scope-item"><span class="ltr">C</span>نظام تغطية الواي فاي</div>
-          <div class="scope-item"><span class="ltr">D</span>نظام الصوت المحيطي</div>
-          <div class="scope-item"><span class="ltr">E</span>توريد كابلات ELV (CAT6 وكابلات الصوت)</div>
+          <h3>${S.elvScopeTitle} <span class="tag en">${S.elvScopeTag}</span></h3>
+          ${elvItems}
         </div>
       </div>
       ${proposalFoot()}
@@ -3044,21 +3205,22 @@
   }
 
   function proposalNetworkPage(data) {
+    const S = PROPOSAL_STR[data.lang];
     const active = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0);
-    const jsData = active.map(c => ({ label: c.label, cnt: `${data.catTotals[c.key]} ${data.catTotals[c.key] === 1 ? 'جهاز' : 'أجهزة'}`, icon: c.icon }));
+    const jsData = active.map(c => ({ label: c.label[data.lang], cnt: `${data.catTotals[c.key]} ${data.catTotals[c.key] === 1 ? S.deviceWord : S.devicesWord}`, icon: c.icon }));
     const html = `
     <div class="sheet">
       <div class="ov-head">
-        ${proposalLogoBlock('navy')}
-        <div class="eyebrow en" style="margin-top:14px">PROJECT SCOPE</div>
-        <h1>منزل واحد، تحكّم شامل</h1>
-        <p>الأنظمة الذكية المتكاملة ضمن هذا المشروع</p>
+        ${proposalLogoBlock('navy', data.lang)}
+        <div class="eyebrow en" style="margin-top:14px">${S.netEyebrow}</div>
+        <h1>${S.netH1}</h1>
+        <p>${S.netP}</p>
       </div>
       <div class="net-wrap" id="netWrap">
         <svg id="netSvg" width="480" height="480" viewBox="0 0 480 480" style="position:absolute;inset:0;z-index:1"></svg>
         <div class="net-center">
           <svg viewBox="0 0 24 24" fill="none" stroke="#14213D" stroke-width="1.6"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 001 1h3v-6h6v6h3a1 1 0 001-1v-9"/></svg>
-          <b>neo LIFE<br>HUB</b>
+          <b>${S.hubLabelHtml}</b>
         </div>
       </div>
       ${proposalFoot()}
@@ -3101,22 +3263,23 @@
     return { html, script };
   }
 
-  function proposalSystemsListPage(data, groupKey, titleAr, eyebrow) {
+  function proposalSystemsListPage(data, groupKey, titleKey, eyebrowKey) {
+    const S = PROPOSAL_STR[data.lang];
     const cats = PROPOSAL_CATEGORIES.filter(c => c.group === groupKey && data.catTotals[c.key] > 0);
     if (!cats.length) return '';
     const cards = cats.map((c, i) => `
       <div class="mcard">
         <div class="num">${String(i + 1).padStart(2, '0')}</div>
         <div class="ic"><svg viewBox="0 0 24 24">${c.icon}</svg></div>
-        <div class="tx"><b>${propEsc(c.label)}</b></div>
-        <div class="cnt">${data.catTotals[c.key]} نقطة/جهاز</div>
+        <div class="tx"><b>${propEsc(c.label[data.lang])}</b></div>
+        <div class="cnt">${data.catTotals[c.key]} ${S.mcardUnit}</div>
       </div>`).join('');
     return `
     <div class="sheet">
       <div class="sl-head">
-        ${proposalLogoBlock('navy')}
-        <div class="eyebrow en" style="margin-top:14px">${eyebrow}</div>
-        <h1>${propEsc(titleAr)}</h1>
+        ${proposalLogoBlock('navy', data.lang)}
+        <div class="eyebrow en" style="margin-top:14px">${S[eyebrowKey]}</div>
+        <h1>${propEsc(S[titleKey])}</h1>
       </div>
       <div class="sl-list">${cards}</div>
       ${proposalFoot()}
@@ -3126,9 +3289,10 @@
   // Paginates the room x category matrix into print-sized .sheet pages (~24 rows each),
   // the same way the reference estimate splits this table across pages when it runs long.
   function proposalMatrixPages(data) {
+    const S = PROPOSAL_STR[data.lang];
     const cols = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0);
     if (!cols.length || !data.matrix.length) return [];
-    const theadHtml = `<thead><tr><th class="area-h">المنطقة</th>${cols.map(c => `<th>${propEsc(c.label)}</th>`).join('')}</tr></thead>`;
+    const theadHtml = `<thead><tr><th class="area-h">${S.areaCol}</th>${cols.map(c => `<th>${propEsc(c.label[data.lang])}</th>`).join('')}</tr></thead>`;
     const items = [];
     data.matrix.forEach(f => {
       items.push({ type: 'floor', label: f.floorName });
@@ -3148,7 +3312,7 @@
         if (item.type === 'floor') return `<tr class="floor-row"><td colspan="${cols.length + 1}">${propEsc(item.label)}</td></tr>`;
         if (item.type === 'total') {
           const cells = cols.map(c => `<td>${data.catTotals[c.key]}</td>`).join('');
-          return `<tr class="total-row"><td class="area">الإجمالي · TOTAL</td>${cells}</tr>`;
+          return `<tr class="total-row"><td class="area">${S.totalRow}</td>${cells}</tr>`;
         }
         const cells = cols.map(c => {
           const v = item.counts[c.key];
@@ -3159,9 +3323,9 @@
       return `
     <div class="sheet">
       <div class="dlm-head">
-        ${proposalLogoBlock('navy')}
-        <div class="eyebrow en" style="margin-top:12px">SMART DEVICE LOCATION</div>
-        <h1>جدول توزيع الأجهزة على الفراغات${pages.length > 1 ? ` (${pi + 1}/${pages.length})` : ''}</h1>
+        ${proposalLogoBlock('navy', data.lang)}
+        <div class="eyebrow en" style="margin-top:12px">${S.dlmEyebrow}</div>
+        <h1>${S.dlmH1}${pages.length > 1 ? ` (${pi + 1}/${pages.length})` : ''}</h1>
       </div>
       <div class="dlm-wrap">
         <table class="dlm">${theadHtml}<tbody>${rowsHtml}</tbody></table>
@@ -3176,72 +3340,158 @@
   // "System Detail" infographic page, which is only generated for categories actually
   // used in this project (buildProposalHtml filters by catTotals > 0).
   const PROPOSAL_BULLETS = {
-    "lighting": [
-        "تحكم فوري بالإضاءة من الجوال أو المفاتيح اللمسية الذكية",
-        "مشاهد إضاءة جاهزة لكل وقت ومزاج (استقبال، سهرة، نوم)",
-        "جدولة تلقائية حسب أوقات الشروق والغروب"
-    ],
-    "fans_heaters": [
-        "تشغيل وإيقاف المراوح والسخانات عن بُعد دون الحاجة لمفتاح يدوي",
-        "جدولة تلقائية لأوقات التشغيل حسب الاستخدام اليومي",
-        "دمجها ضمن مشاهد التحكم العامة للمنزل"
-    ],
-    "curtains": [
-        "فتح وإغلاق الستائر آليًا من الجوال أو بجدول زمني",
-        "تزامن مع مشاهد الإضاءة (مثل مشهد السينما أو الاستيقاظ)",
-        "تحكم صوتي عبر المساعدات الذكية"
-    ],
-    "ac": [
-        "ضبط درجة حرارة كل غرفة عن بُعد من الجوال",
-        "جدولة تشغيل التكييف قبل الوصول للمنزل",
-        "توفير في استهلاك الطاقة عبر برمجة أوقات التشغيل"
-    ],
-    "motion": [
-        "تشغيل الإضاءة تلقائيًا عند دخول أي شخص للغرفة",
-        "إنذار فوري عند كشف حركة غير متوقعة أو تسرّب غاز/دخان",
-        "إشعار مباشر على الجوال لحظة وقوع الحدث"
-    ],
-    "lock": [
-        "فتح الباب بالبصمة أو الرمز أو من الجوال عن بُعد",
-        "سجل دخول وخروج لكل أفراد المنزل",
-        "إشعار فوري عند كل عملية فتح للباب"
-    ],
-    "gate": [
-        "فتح وإغلاق البوابة الرئيسية من الجوال دون النزول من السيارة",
-        "صلاحيات مؤقتة لضيف أو عامل توصيل",
-        "تكامل مع نظام المراقبة لرؤية من أمام البوابة"
-    ],
-    "screens": [
-        "شاشة تحكم مركزية واحدة لكل أنظمة المنزل الذكي",
-        "تخصيص مشاهد جاهزة بلمسة واحدة",
-        "واجهة سهلة لكل أفراد العائلة"
-    ],
-    "surveillance": [
-        "مشاهدة مباشرة لكل زوايا المنزل من الجوال أينما كنت",
-        "تسجيل مستمر مع إمكانية الرجوع للأحداث السابقة",
-        "رؤية ليلية وكشف حركة لحماية على مدار الساعة"
-    ],
-    "intercom": [
-        "رؤية ومحادثة الزائر عند الباب قبل فتحه",
-        "الرد على المكالمة من الجوال حتى خارج المنزل",
-        "فتح الباب للزائر عن بُعد مباشرة من المكالمة"
-    ],
-    "wifi": [
-        "تغطية واي فاي قوية ومتصلة في كل أرجاء المنزل",
-        "شبكة موحدة تنتقل معك بين الغرف دون انقطاع",
-        "أساس تشغيل موثوق لبقية الأنظمة الذكية"
-    ],
-    "sound": [
-        "بث الموسيقى في أي غرفة أو في كل المنزل معًا",
-        "تحكم كامل بالصوت من الجوال",
-        "أجواء صوتية مناسبة لكل مناسبة"
-    ]
-};
+      "lighting": {
+          "ar": [
+              "تحكم فوري بالإضاءة من الجوال أو المفاتيح اللمسية الذكية",
+              "مشاهد إضاءة جاهزة لكل وقت ومزاج (استقبال، سهرة، نوم)",
+              "جدولة تلقائية حسب أوقات الشروق والغروب"
+          ],
+          "en": [
+              "Instant lighting control from your phone or smart touch switches",
+              "Ready-made scenes for any time or mood (welcome, evening, sleep)",
+              "Automatic scheduling by sunrise and sunset"
+          ]
+      },
+      "fans_heaters": {
+          "ar": [
+              "تشغيل وإيقاف المراوح والسخانات عن بُعد دون الحاجة لمفتاح يدوي",
+              "جدولة تلقائية لأوقات التشغيل حسب الاستخدام اليومي",
+              "دمجها ضمن مشاهد التحكم العامة للمنزل"
+          ],
+          "en": [
+              "Turn fans and water heaters on/off remotely, no manual switch needed",
+              "Automatic scheduling based on daily usage patterns",
+              "Folded into the home's general control scenes"
+          ]
+      },
+      "curtains": {
+          "ar": [
+              "فتح وإغلاق الستائر آليًا من الجوال أو بجدول زمني",
+              "تزامن مع مشاهد الإضاءة (مثل مشهد السينما أو الاستيقاظ)",
+              "تحكم صوتي عبر المساعدات الذكية"
+          ],
+          "en": [
+              "Open and close curtains automatically from your phone or on a schedule",
+              "Synced with lighting scenes (movie night, wake-up, etc.)",
+              "Voice control via smart assistants"
+          ]
+      },
+      "ac": {
+          "ar": [
+              "ضبط درجة حرارة كل غرفة عن بُعد من الجوال",
+              "جدولة تشغيل التكييف قبل الوصول للمنزل",
+              "توفير في استهلاك الطاقة عبر برمجة أوقات التشغيل"
+          ],
+          "en": [
+              "Set each room's temperature remotely from your phone",
+              "Schedule the AC to turn on before you arrive home",
+              "Save energy by programming operating hours"
+          ]
+      },
+      "motion": {
+          "ar": [
+              "تشغيل الإضاءة تلقائيًا عند دخول أي شخص للغرفة",
+              "إنذار فوري عند كشف حركة غير متوقعة أو تسرّب غاز/دخان",
+              "إشعار مباشر على الجوال لحظة وقوع الحدث"
+          ],
+          "en": [
+              "Lights turn on automatically whenever someone enters a room",
+              "Instant alert on unexpected motion or gas/smoke detection",
+              "Live push notification to your phone the moment it happens"
+          ]
+      },
+      "lock": {
+          "ar": [
+              "فتح الباب بالبصمة أو الرمز أو من الجوال عن بُعد",
+              "سجل دخول وخروج لكل أفراد المنزل",
+              "إشعار فوري عند كل عملية فتح للباب"
+          ],
+          "en": [
+              "Unlock the door by fingerprint, code, or remotely from your phone",
+              "An entry/exit log for every member of the household",
+              "Instant notification on every door-open event"
+          ]
+      },
+      "gate": {
+          "ar": [
+              "فتح وإغلاق البوابة الرئيسية من الجوال دون النزول من السيارة",
+              "صلاحيات مؤقتة لضيف أو عامل توصيل",
+              "تكامل مع نظام المراقبة لرؤية من أمام البوابة"
+          ],
+          "en": [
+              "Open and close the main gate from your phone without leaving the car",
+              "Temporary access for a guest or delivery person",
+              "Integrated with CCTV to see who's at the gate"
+          ]
+      },
+      "screens": {
+          "ar": [
+              "شاشة تحكم مركزية واحدة لكل أنظمة المنزل الذكي",
+              "تخصيص مشاهد جاهزة بلمسة واحدة",
+              "واجهة سهلة لكل أفراد العائلة"
+          ],
+          "en": [
+              "One central control screen for every smart home system",
+              "One-touch custom scenes",
+              "A simple interface the whole family can use"
+          ]
+      },
+      "surveillance": {
+          "ar": [
+              "مشاهدة مباشرة لكل زوايا المنزل من الجوال أينما كنت",
+              "تسجيل مستمر مع إمكانية الرجوع للأحداث السابقة",
+              "رؤية ليلية وكشف حركة لحماية على مدار الساعة"
+          ],
+          "en": [
+              "Live view of every corner of the house from your phone, anywhere",
+              "Continuous recording with playback of past events",
+              "Night vision and motion detection for round-the-clock protection"
+          ]
+      },
+      "intercom": {
+          "ar": [
+              "رؤية ومحادثة الزائر عند الباب قبل فتحه",
+              "الرد على المكالمة من الجوال حتى خارج المنزل",
+              "فتح الباب للزائر عن بُعد مباشرة من المكالمة"
+          ],
+          "en": [
+              "See and talk to a visitor at the door before opening it",
+              "Answer the call from your phone, even away from home",
+              "Unlock the door for a visitor remotely, straight from the call"
+          ]
+      },
+      "wifi": {
+          "ar": [
+              "تغطية واي فاي قوية ومتصلة في كل أرجاء المنزل",
+              "شبكة موحدة تنتقل معك بين الغرف دون انقطاع",
+              "أساس تشغيل موثوق لبقية الأنظمة الذكية"
+          ],
+          "en": [
+              "Strong, seamless Wi-Fi coverage throughout the home",
+              "One unified network that follows you between rooms with no drop-off",
+              "A reliable foundation for every other smart system"
+          ]
+      },
+      "sound": {
+          "ar": [
+              "بث الموسيقى في أي غرفة أو في كل المنزل معًا",
+              "تحكم كامل بالصوت من الجوال",
+              "أجواء صوتية مناسبة لكل مناسبة"
+          ],
+          "en": [
+              "Stream music in any room, or the whole house together",
+              "Full audio control from your phone",
+              "The right sound atmosphere for every occasion"
+          ]
+      }
+  };
 
   function proposalSystemDetailPages(data) {
+    const S = PROPOSAL_STR[data.lang];
     return PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0).map(c => {
       const items = Object.values(data.catItems[c.key] || {}).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-      const bullets = (PROPOSAL_BULLETS[c.key] || []).map(b => `
+      const bulletList = (PROPOSAL_BULLETS[c.key] && PROPOSAL_BULLETS[c.key][data.lang]) || [];
+      const bullets = bulletList.map(b => `
       <div class="sd-bullet"><span class="chk">✓</span>${propEsc(b)}</div>`).join('');
       const rows = items.map(it => `
           <tr><td class="en">${propEsc(it.name)}</td><td class="en">${propEsc(it.code)}</td><td>${it.qty}</td><td>${it.price ? propMoney(it.price) : '—'}</td><td>${it.price ? propMoney(it.price * it.qty) : '—'}</td></tr>`).join('');
@@ -3250,15 +3500,15 @@
     <div class="sheet">
       <div class="sd-hero">
         <div class="ic"><svg viewBox="0 0 24 24">${c.icon}</svg></div>
-        <div><h2>${propEsc(c.label)}</h2><div class="meta en">${data.catTotals[c.key]} DEVICES / POINTS</div></div>
+        <div><h2>${propEsc(c.label[data.lang])}</h2><div class="meta en">${data.catTotals[c.key]} ${S.sdUnit}</div></div>
       </div>
       <div class="sd-body">
         ${bullets}
         <table class="devtbl">
-          <thead><tr><th>الجهاز</th><th class="en">CODE</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+          <thead><tr><th>${S.devtblDevice}</th><th class="en">${S.devtblCode}</th><th>${S.devtblQty}</th><th>${S.devtblPrice}</th><th>${S.devtblTotal}</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
-        ${totalPrice > 0 ? `<div class="sd-total">إجمالي النظام: ${propMoney(totalPrice)} ر.ع</div>` : ''}
+        ${totalPrice > 0 ? `<div class="sd-total">${S.sdTotalPrefix} ${propMoney(totalPrice)} ${S.currency}</div>` : ''}
       </div>
       ${proposalFoot()}
     </div>`;
@@ -3266,46 +3516,48 @@
   }
 
   function proposalPricePage(data) {
+    const S = PROPOSAL_STR[data.lang];
     const hasPricing = data.subtotal > 0;
     const rows = PROPOSAL_CATEGORIES.filter(c => data.catTotals[c.key] > 0 && data.catPrice[c.key] > 0)
-      .map(c => `<div class="pr-row"><span>${propEsc(c.label)}</span><span>${propMoney(data.catPrice[c.key])} ر.ع</span></div>`).join('');
+      .map(c => `<div class="pr-row"><span>${propEsc(c.label[data.lang])}</span><span>${propMoney(data.catPrice[c.key])} ${S.currency}</span></div>`).join('');
     return `
     <div class="sheet">
       <div class="pr-head">
-        ${proposalLogoBlock('navy')}
-        <div class="eyebrow en" style="margin-top:14px">INVESTMENT SUMMARY</div>
-        <h1>ملخص الأسعار</h1>
+        ${proposalLogoBlock('navy', data.lang)}
+        <div class="eyebrow en" style="margin-top:14px">${S.prEyebrow}</div>
+        <h1>${S.prH1}</h1>
       </div>
       <div class="pr-table">
         ${hasPricing ? rows + `
-        <div class="pr-row"><span>الإجمالي قبل الضريبة</span><span>${propMoney(data.subtotal)} ر.ع</span></div>
-        <div class="pr-row"><span>ضريبة القيمة المضافة (5%)</span><span>${propMoney(data.vat)} ر.ع</span></div>
-        <div class="pr-row total"><span>الإجمالي شامل الضريبة</span><span>${propMoney(data.total)} ر.ع</span></div>` : `<div class="pr-row"><span>الأسعار غير متوفرة في الكتالوج لهذه الأصناف</span><span>—</span></div>`}
+        <div class="pr-row"><span>${S.subtotalLabel}</span><span>${propMoney(data.subtotal)} ${S.currency}</span></div>
+        <div class="pr-row"><span>${S.vatLabel}</span><span>${propMoney(data.vat)} ${S.currency}</span></div>
+        <div class="pr-row total"><span>${S.totalLabel}</span><span>${propMoney(data.total)} ${S.currency}</span></div>` : `<div class="pr-row"><span>${S.noPricing}</span><span>—</span></div>`}
       </div>
-      <div class="thanks">نشكركم على ثقتكم بـ <b>neo LIFE</b>، ونتطلع للعمل معكم على جعل منزلكم أكثر ذكاءً وراحة وأمانًا.</div>
+      <div class="thanks">${S.thanks}</div>
       ${proposalFoot()}
     </div>`;
   }
 
   function buildProposalHtml(data) {
+    const S = PROPOSAL_STR[data.lang];
     const net = proposalNetworkPage(data);
     const pages = [
       proposalCoverPage(data),
-      proposalIntroPage(),
+      proposalIntroPage(data.lang),
       net.html,
-      proposalSystemsListPage(data, 'knx', 'الأنظمة السلكية KNX', 'KNX WIRED SYSTEMS'),
-      proposalSystemsListPage(data, 'elv', 'أنظمة ELV (التيار المنخفض)', 'ELV LOW-CURRENT SYSTEMS'),
+      proposalSystemsListPage(data, 'knx', 'knxListH1', 'knxListEyebrow'),
+      proposalSystemsListPage(data, 'elv', 'elvListH1', 'elvListEyebrow'),
       ...proposalMatrixPages(data),
       ...proposalSystemDetailPages(data),
       proposalPricePage(data)
     ].filter(Boolean);
     const projectName = ($('#projectName') && $('#projectName').value) || 'Untitled Project';
-    return `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<title>${propEsc(projectName)} — Smart Home Proposal</title>
+    return `<!DOCTYPE html><html lang="${S.htmlLang}" dir="${S.dir}"><head><meta charset="utf-8">
+<title>${propEsc(projectName)} — ${S.docTitleSuffix}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>${proposalCss()}</style>
-</head><body>
+</head><body style="font-family:${S.bodyFont}">
 <div class="pagewrap">${pages.join('\n')}</div>
 <script>${net.script}</script>
 </body></html>`;
@@ -3337,9 +3589,14 @@
     const w = window.open('', '_blank');
     closeProposalModal();
     if (!w) { alert('تم حظر فتح نافذة جديدة. فعّل النوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.'); return; }
-    w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جارِ التجهيز…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">جارِ تجهيز العرض التقديمي…</body></html>');
+    const langInput = document.querySelector('input[name="proposalLang"]:checked');
+    const lang = (langInput && langInput.value === 'en') ? 'en' : 'ar';
+    const placeholder = lang === 'en'
+      ? '<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><title>Preparing…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">Preparing your proposal…</body></html>'
+      : '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جارِ التجهيز…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">جارِ تجهيز العرض التقديمي…</body></html>';
+    w.document.write(placeholder);
     const clientName = ($('#proposalClientName').value || '').trim();
-    const data = buildProposalData(clientName);
+    const data = buildProposalData(clientName, lang);
     const html = buildProposalHtml(data);
     w.document.open();
     w.document.write(html);
