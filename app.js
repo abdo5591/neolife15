@@ -1822,7 +1822,7 @@
     body.innerHTML = '';
     if (!rows.length && !isAll) { body.innerHTML = '<div style="padding:30px;text-align:center;color:var(--ink-2)">No devices placed yet.</div>'; return; }
     const table = el('table', 'legend');
-    table.innerHTML = `<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Qty</th><th>Location</th>${isAll ? '<th>السعر</th>' : ''}</tr></thead>`;
+    table.innerHTML = `<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Qty</th></tr></thead>`;
     const tbody = el('tbody');
     rows.forEach(r => {
       const name = r.c ? r.c.name : r.code;
@@ -1833,34 +1833,32 @@
         <td class="symcell"><svg width="26" height="26" viewBox="-14 -14 28 28">${markerGroup(type.key, type.color)}</svg></td>
         <td>${imgTag(r.c ? r.c.image : null)}</td>
         <td>${escapeHtml(name)}</td>
-        <td><b>${r.qty}</b>${r.accessoriesQty ? `<span class="legend-acc-badge">+${r.accessoriesQty} accessories</span>` : ''}</td>
-        <td>${escapeHtml(r.location)}</td>${isAll ? '<td></td>' : ''}`;
+        <td><b>${r.qty}</b>${r.accessoriesQty ? `<span class="legend-acc-badge">+${r.accessoriesQty} accessories</span>` : ''}</td>`;
       tr.addEventListener('click', () => highlightLegendRow(r.floorId, r.code, r.zoneName));
       tbody.appendChild(tr);
     });
     // Fixed quotation lines — not placements, so they're appended here rather than mixed into the
     // sortable rows above; only shown in the combined "All Floors" tab, matching the CSV export.
+    // The price (there's no dedicated column for it) sits as a small inline field under the name.
     if (isAll) {
       const totals = aggregateAllFloors();
       const lightingGi = groupIndexByLabelAr('التحكم والإضاءة');
       const securityGi = groupIndexByLabelAr('الأمن والشبكات');
       const hasLighting = lightingGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === lightingGi);
       const hasSecurity = securityGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === securityGi);
-      const fixedRow = (label, note, priceCell) => {
+      const fixedRow = (label, note, priceInline) => {
         const tr = el('tr', 'legend-row legend-fixed-row');
         tr.innerHTML = `
           <td class="symcell"><i class="fa-solid fa-thumbtack"></i></td>
           <td></td>
-          <td><b>${escapeHtml(label)}</b><div style="font-size:11px;color:var(--ink-2)">${escapeHtml(note)}</div></td>
-          <td><b>1</b></td>
-          <td>بند ثابت</td>
-          <td>${priceCell}</td>`;
+          <td><b>${escapeHtml(label)}</b><div style="font-size:11px;color:var(--ink-2)">${escapeHtml(note)}</div>${priceInline}</td>
+          <td><b>1</b></td>`;
         tbody.appendChild(tr);
         return tr;
       };
       if (hasLighting) {
         const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام التحكم والإضاءة',
-          `<input type="text" class="commissioning-price-input" data-key="lighting" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.lighting || '')}">`);
+          `<div class="fixedrow-price">السعر: <input type="text" class="commissioning-price-input" data-key="lighting" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.lighting || '')}"></div>`);
         tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
           commissioningPrices.lighting = e.target.value;
           scheduleDraftSave();
@@ -1868,13 +1866,13 @@
       }
       if (hasSecurity) {
         const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام الأمن والشبكات',
-          `<input type="text" class="commissioning-price-input" data-key="security" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.security || '')}">`);
+          `<div class="fixedrow-price">السعر: <input type="text" class="commissioning-price-input" data-key="security" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.security || '')}"></div>`);
         tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
           commissioningPrices.security = e.target.value;
           scheduleDraftSave();
         });
       }
-      fixedRow('DETAILED SHOP DRAWINGS', 'بند إجباري — آخر القائمة', '200 <span style="opacity:.7">(خصم 100%)</span>');
+      fixedRow('DETAILED SHOP DRAWINGS', 'بند إجباري — آخر القائمة', `<div class="fixedrow-price">السعر: 200 <span style="opacity:.7">(خصم 100%)</span></div>`);
     }
     table.appendChild(tbody);
     body.appendChild(table);
@@ -1913,40 +1911,6 @@
       }
     });
   }
-  function legendAsText(tabId) {
-    const rows = legendRowsFor(tabId);
-    const label = tabId === 'all' ? 'All Floors (combined)' : (floors.find(f => f.id === tabId)?.name || tabId);
-    let out = `${$('#projectName').value || 'Project'} — ${label}\n`;
-    out += '='.repeat(out.length) + '\n';
-    rows.forEach(r => {
-      const qtyStr = r.accessoriesQty ? `${r.qty} (+${r.accessoriesQty} accessories)` : String(r.qty);
-      out += `${(r.c ? r.c.name : r.code).padEnd(55)}  ${r.code.padEnd(22)}  qty ${qtyStr.padEnd(22)}  ${r.location}\n`;
-    });
-    return out;
-  }
-  function legendAsHtml() {
-    let html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml($('#projectName').value || 'Project')} — Legend</title>
-    <style>body{font-family:Arial,sans-serif;margin:30px;color:#0f172a}h1{font-size:20px}h2{font-size:15px;margin-top:34px;border-bottom:2px solid #e2e8f0;padding-bottom:6px}
-    table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #e2e8f0;padding:6px 10px;text-align:left;font-size:13px}
-    th{color:#64748b;text-transform:uppercase;font-size:11px}img{width:36px;height:36px;object-fit:cover;border-radius:6px;background:#f1f5f9}
-    .accbadge{color:#d97706;font-weight:600;font-size:11.5px;margin-inline-start:6px;white-space:nowrap}
-    @media print{h2{page-break-before:always}}</style></head><body>
-    <h1>${escapeHtml($('#projectName').value || 'Project')} — Device Legend</h1>`;
-    const sections = [...floors.map(f => f.id), 'all'];
-    sections.forEach(tabId => {
-      const rows = legendRowsFor(tabId);
-      if (!rows.length) return;
-      const label = tabId === 'all' ? 'All Floors (combined)' : floors.find(f => f.id === tabId).name;
-      html += `<h2>${escapeHtml(label)}</h2><table><thead><tr><th>Photo</th><th>Product</th><th>Code</th><th>Qty</th><th>Location</th></tr></thead><tbody>`;
-      rows.forEach(r => {
-        html += `<tr><td>${r.c && r.c.image && imageMap[r.c.image] ? `<img src="${imageMap[r.c.image]}">` : ''}</td><td>${escapeHtml(r.c ? r.c.name : r.code)}</td><td>${escapeHtml(r.code)}</td><td>${r.qty}${r.accessoriesQty ? `<span class="accbadge">+${r.accessoriesQty} accessories</span>` : ''}</td><td>${escapeHtml(r.location)}</td></tr>`;
-      });
-      html += '</tbody></table>';
-    });
-    html += '</body></html>';
-    return html;
-  }
-
   // ---------- plan + legend printing (full drawing with icons, legend table right under it) ----------
   function legendTableHtml(tabId) {
     const rows = legendRowsFor(tabId);
@@ -2511,17 +2475,14 @@
     $('#closeLegend').addEventListener('click', closeLegendPanel);
     $('#minimizeLegend').addEventListener('click', toggleLegendMinimized);
     initLegendDrag();
-    $('#btnCopyLegend').addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(legendAsText(legendActiveTab)); toast('Legend copied'); } catch (e) { toast('Could not copy'); }
-    });
-    $('#btnDownloadLegend').addEventListener('click', async () => {
-      const html = legendAsHtml();
-      const filename = ($('#projectName').value || 'project').replace(/[^\w\- ]+/g, '').trim() + '-legend.html';
-      const ok = await downloadBlob(filename, new Blob([html], { type: 'text/html' }));
-      toast(ok ? 'Legend downloaded' : 'Download was not completed');
+    document.querySelectorAll('#legendPrintMode .seg-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('#legendPrintMode .seg-btn').forEach(o => o.classList.remove('active'));
+        b.classList.add('active');
+      });
     });
     $('#btnPrintLegendPdf').addEventListener('click', () => {
-      const mode = document.querySelector('input[name=legendPrintMode]:checked')?.value || 'per-floor';
+      const mode = $('#legendPrintMode .seg-btn.active')?.dataset.mode || 'per-floor';
       printFloorsWithLegend(mode);
     });
     const btnGenerateProposal = $('#btnGenerateProposal');

@@ -105,7 +105,11 @@
   #legendPanel table.legend img,#legendPanel .legend .noimg{width:30px;height:30px;border-radius:5px}
   #legendPanel .legend-actions{flex-wrap:wrap;gap:8px;margin-top:8px}
   #legendPanel .legend-actions .btn{flex:0 0 auto;font-size:15px;padding:12px 18px;min-height:44px}
-  #legendPanel .printopts{font-size:14px;display:flex;gap:10px;flex-wrap:wrap}
+  #legendPanel .seg-toggle{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;flex:1 1 100%}
+  #legendPanel .seg-btn{flex:1;border:none;background:#f8fafc;color:var(--ink-2);padding:11px 10px;font-size:13.5px;cursor:pointer;font-family:inherit}
+  #legendPanel .seg-btn:not(:last-child){border-inline-end:1px solid var(--border)}
+  #legendPanel .seg-btn.active{background:var(--accent);color:#fff;font-weight:600}
+  #legendPanel .seg-btn:hover:not(.active){background:#eef2f7}
   .legend-row{cursor:pointer}
   .legend-row:hover{background:#eff6ff}
   .printopts{display:flex;align-items:center;gap:14px;font-size:12.5px;color:var(--ink-2);margin-inline-start:auto}
@@ -190,6 +194,7 @@
   .dp-accessory-row .removeAcc{border:none;background:none;color:var(--ink-2);width:24px;height:24px;border-radius:999px}
   .dp-accessory-row .removeAcc:hover{background:#fee2e2;color:var(--danger)}
   .legend-acc-badge{color:var(--warn);font-weight:600;font-size:11.5px;margin-inline-start:6px;white-space:nowrap}
+  .fixedrow-price{font-size:12.5px;color:var(--ink-2);margin-top:3px;display:flex;align-items:center;gap:5px}
   .legend-fixed-row{background:#fffbeb;cursor:default}
   .legend-fixed-row:hover{background:#fffbeb}
   .legend-fixed-row .symcell i{color:var(--warn);font-size:15px}
@@ -456,11 +461,9 @@
       <div class="modalTabs" id="legendTabs"></div>
       <div id="legendBody"></div>
       <div class="legend-actions">
-        <button class="btn ghost" id="btnCopyLegend"><i class="fa-regular fa-copy"></i> Copy as Text</button>
-        <button class="btn ghost" id="btnDownloadLegend"><i class="fa-solid fa-download"></i> Download Legend</button>
-        <div class="printopts">
-          <label><input type="radio" name="legendPrintMode" value="per-floor" checked> ليجند لكل طابق على حدة</label>
-          <label><input type="radio" name="legendPrintMode" value="combined"> جدول واحد مجمع في النهاية</label>
+        <div class="seg-toggle" id="legendPrintMode">
+          <button type="button" class="seg-btn active" data-mode="per-floor">ليجند لكل طابق على حدة</button>
+          <button type="button" class="seg-btn" data-mode="combined">جدول واحد مجمع في النهاية</button>
         </div>
         <button class="btn primary" id="btnPrintLegendPdf"><i class="fa-solid fa-print"></i> طباعة PDF (A3)</button>
         <button class="btn gold" id="btnGenerateProposal"><i class="fa-solid fa-file-invoice"></i> توليد عرض تقديمي</button>
