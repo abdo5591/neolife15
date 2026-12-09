@@ -38,6 +38,13 @@
   let markerDrag = null;             // in-progress drag of a placed marker: {floor, placement, startX, startY, startPx, startPy, moved, g}
   let openGroupIconPicker = null;    // the currently-open group-icon picker popover, if any (Customize modal)
 
+  // ---------- undo/redo (Ctrl+Z / Ctrl+Y) ----------
+  // Snapshot-based: before any edit to placements/zones we push a JSON snapshot of `floors` onto
+  // undoStack; Ctrl+Z pops it back, pushing the current state onto redoStack so Ctrl+Y can restore it.
+  let undoStack = [];
+  let redoStack = [];
+  const MAX_HISTORY = 60;
+
   // ---------- zones (rooms/spaces — for assigning placed devices to a room later) ----------
   // floor.zones: [{ id, name, shapes: [ [{x,y},...], ... ] }]  (shapes: normally one ring; more than
   // one after a merge — e.g. an L-shaped room made of two rectangles kept under one name)
@@ -735,6 +742,58 @@
   // ---------- floors ----------
   function currentFloor() { return floors.find(f => f.id === currentFloorId); }
 
+  // ---------- undo/redo ----------
+  function snapshotFloors() {
+    return JSON.stringify(floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })));
+  }
+  // Call BEFORE mutating placements/zones. Pass a snapshot taken earlier (e.g. at drag-start) when
+  // the edit spans a whole drag gesture; otherwise it snapshots the current (pre-edit) state itself.
+  function pushHistory(snap) {
+    undoStack.push(snap != null ? snap : snapshotFloors());
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack = [];
+  }
+  function restoreFloorsSnapshot(json) {
+    const prevFloor = currentFloor();
+    const prevSrcId = prevFloor ? prevFloor.srcId : null;
+    const prevPageNum = prevFloor ? prevFloor.pageNum : null;
+    closePopup();
+    disarmZone();
+    selectedZoneIds = new Set();
+    zoneVertexEdit = null;
+    floors = JSON.parse(json);
+    if (!floors.find(f => f.id === currentFloorId)) currentFloorId = floors.length ? floors[0].id : null;
+    const floor = currentFloor();
+    if (floor && (floor.srcId !== prevSrcId || floor.pageNum !== prevPageNum)) {
+      switchFloor(currentFloorId);
+    } else {
+      renderFloorTabs();
+      renderZones();
+      renderMarkers();
+      renderFloorStats();
+    }
+    updateSidebarTabs();
+    renderZonesPanel();
+    refreshLegendIfOpen();
+    scheduleDraftSave();
+  }
+  function undo() {
+    if (!undoStack.length) { toast('لا يوجد ما يمكن التراجع عنه'); return; }
+    const current = snapshotFloors();
+    const prev = undoStack.pop();
+    redoStack.push(current);
+    if (redoStack.length > MAX_HISTORY) redoStack.shift();
+    restoreFloorsSnapshot(prev);
+  }
+  function redo() {
+    if (!redoStack.length) { toast('لا يوجد ما يمكن الإعادة إليه'); return; }
+    const current = snapshotFloors();
+    const next = redoStack.pop();
+    undoStack.push(current);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    restoreFloorsSnapshot(next);
+  }
+
   async function bytesToPdfDoc(srcId) {
     const src = sources[srcId];
     if (!src.pdfDoc) {
@@ -972,7 +1031,7 @@
         e.preventDefault();
         clearTimeout(hoverTimer);
         hideMarkerTooltip();
-        markerDrag = { floor, placement: p, startX: e.clientX, startY: e.clientY, startPx: p.x, startPy: p.y, moved: false, g };
+        markerDrag = { floor, placement: p, startX: e.clientX, startY: e.clientY, startPx: p.x, startPy: p.y, moved: false, g, historySnap: snapshotFloors() };
         g.classList.add('dragging');
       });
       svg.appendChild(g);
@@ -1179,6 +1238,7 @@
     return `${base} ${n}`;
   }
   function addZone(floor, name, points) {
+    pushHistory();
     floor.zones = floor.zones || [];
     const zone = { id: 'z' + (++zoneCounter), name: nextZoneName(floor, name || 'Zone'), shapes: [points] };
     floor.zones.push(zone);
@@ -1188,6 +1248,7 @@
   }
   function deleteZone(id) {
     const floor = currentFloor(); if (!floor) return;
+    pushHistory();
     floor.zones = (floor.zones || []).filter(z => z.id !== id);
     selectedZoneIds.delete(id);
     renderZones(); renderZonesPanel(); scheduleDraftSave();
@@ -1195,7 +1256,7 @@
   function renameZone(id, name) {
     const floor = currentFloor(); if (!floor) return;
     const z = (floor.zones || []).find(z => z.id === id);
-    if (z && name && name.trim() && name.trim() !== z.name) { z.name = name.trim(); renderZones(); scheduleDraftSave(); }
+    if (z && name && name.trim() && name.trim() !== z.name) { pushHistory(); z.name = name.trim(); renderZones(); scheduleDraftSave(); }
   }
   function selectZone(id, additive) {
     if (!additive) selectedZoneIds = new Set([id]);
@@ -1205,6 +1266,7 @@
   function mergeSelectedZones() {
     const floor = currentFloor();
     if (!floor || selectedZoneIds.size < 2) return;
+    pushHistory();
     const ids = Array.from(selectedZoneIds);
     const target = floor.zones.find(z => z.id === ids[0]);
     if (!target) return;
@@ -1288,7 +1350,7 @@
         if (zoneVertexEdit && zoneVertexEdit !== z.id) zoneVertexEdit = null; // switching zones exits corner-edit on the old one
         selectZone(z.id, e.shiftKey);
         // plain drag (no Alt) moves the whole zone; a click with no movement just selects it (see mouseup below)
-        zoneShapeDrag = { zone: z, startX: e.clientX, startY: e.clientY, startShapes: JSON.parse(JSON.stringify(z.shapes)), moved: false };
+        zoneShapeDrag = { zone: z, startX: e.clientX, startY: e.clientY, startShapes: JSON.parse(JSON.stringify(z.shapes)), moved: false, historySnap: snapshotFloors() };
       });
       poly.addEventListener('dblclick', (e) => {
         if (zoneMode) return;
@@ -1319,7 +1381,7 @@
           c.setAttribute('r', 5);
           c.addEventListener('mousedown', (e) => {
             e.stopPropagation();
-            vertexDrag = { zone: z, ri, pi, startX: e.clientX, startY: e.clientY, startPoint: { x: p.x, y: p.y } };
+            vertexDrag = { zone: z, ri, pi, startX: e.clientX, startY: e.clientY, startPoint: { x: p.x, y: p.y }, historySnap: snapshotFloors() };
           });
           g.appendChild(c);
         });
@@ -1473,9 +1535,10 @@
     $('#popupOverlay').classList.remove('hidden');
     renderAccessoriesList(placement);
 
-    $('#qtyMinus').onclick = () => { placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
-    $('#qtyPlus').onclick = () => { placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
+    $('#qtyMinus').onclick = () => { if (placement.qty > 1) pushHistory(); placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
+    $('#qtyPlus').onclick = () => { pushHistory(); placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
     $('#btnDelete').onclick = () => {
+      pushHistory();
       floor.placements = floor.placements.filter(p => p.id !== placement.id);
       closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
     };
@@ -1484,10 +1547,12 @@
       $('#popupReplace').classList.remove('hidden');
       $('#replaceSearch').value = '';
       renderCatalogList('', $('#replaceList'), (newC) => {
+        pushHistory();
         placement.code = newC.code;
         closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
       });
       $('#replaceSearch').oninput = (e) => renderCatalogList(e.target.value, $('#replaceList'), (newC) => {
+        pushHistory();
         placement.code = newC.code;
         closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
       });
@@ -1497,6 +1562,7 @@
       $('#popupAccessory').classList.remove('hidden');
       $('#accessorySearch').value = '';
       const pick = (newC) => {
+        pushHistory();
         if (!placement.accessories) placement.accessories = [];
         const existing = placement.accessories.find(a => a.code === newC.code);
         if (existing) existing.qty += 1;
@@ -1532,16 +1598,19 @@
         </div>
         <button class="removeAcc" title="Remove"><i class="fa-solid fa-xmark"></i></button>`;
       row.querySelector('.accMinus').onclick = () => {
+        if (a.qty > 1) pushHistory();
         a.qty = Math.max(1, a.qty - 1);
         row.querySelector('.accQty').textContent = a.qty;
         scheduleDraftSave(); refreshLegendIfOpen();
       };
       row.querySelector('.accPlus').onclick = () => {
+        pushHistory();
         a.qty += 1;
         row.querySelector('.accQty').textContent = a.qty;
         scheduleDraftSave(); refreshLegendIfOpen();
       };
       row.querySelector('.removeAcc').onclick = () => {
+        pushHistory();
         placement.accessories = accs.filter(x => x !== a);
         renderAccessoriesList(placement);
         scheduleDraftSave(); refreshLegendIfOpen();
@@ -2378,6 +2447,7 @@
       if (!movedFar && armedCode && currentFloor()) {
         const pc = pageCoordsFromEvent(e);
         if (!pc.inBounds) return;
+        pushHistory();
         const floor = currentFloor();
         floor.placements.push({ id: 'p' + (++placementCounter), code: armedCode, qty: 1, x: pc.x, y: pc.y });
         renderMarkers(); renderFloorStats(); scheduleDraftSave();
@@ -2405,6 +2475,7 @@
       markerDrag = null;
       md.g.classList.remove('dragging');
       if (md.moved) {
+        pushHistory(md.historySnap);
         renderMarkers(); renderFloorStats(); scheduleDraftSave();
       } else {
         openPopup(md.floor, md.placement);
@@ -2431,6 +2502,7 @@
         const dy = (e.clientY - zc.startY) / zoom / pageNaturalH;
         const shapes = zc.shapes.map(ring => ring.map(p => ({ x: clamp01(p.x + dx), y: clamp01(p.y + dy) })));
         const name = nextZoneName(zc.floor, zc.baseName);
+        pushHistory();
         const zone = { id: 'z' + (++zoneCounter), name, shapes };
         zc.floor.zones = zc.floor.zones || [];
         zc.floor.zones.push(zone);
@@ -2454,8 +2526,9 @@
     window.addEventListener('mouseup', () => {
       if (!zoneShapeDrag) return;
       const moved = zoneShapeDrag.moved;
+      const snap = zoneShapeDrag.historySnap;
       zoneShapeDrag = null;
-      if (moved) scheduleDraftSave();
+      if (moved) { pushHistory(snap); scheduleDraftSave(); }
     });
 
     // Drag a corner/vertex handle (double-click a zone first) to reshape it
@@ -2470,7 +2543,9 @@
     });
     window.addEventListener('mouseup', () => {
       if (!vertexDrag) return;
+      const snap = vertexDrag.historySnap;
       vertexDrag = null;
+      pushHistory(snap);
       scheduleDraftSave();
     });
 
@@ -2486,6 +2561,18 @@
     document.addEventListener('keydown', (e) => {
       const active = document.activeElement;
       const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+
+      // Ctrl/Cmd+Z = undo, Ctrl/Cmd+Y (or Ctrl/Cmd+Shift+Z) = redo — placements & zones only.
+      if (!typing && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
+        e.preventDefault();
+        if (e.shiftKey) redo(); else undo();
+        return;
+      }
+      if (!typing && (e.ctrlKey || e.metaKey) && (e.key === 'y' || e.key === 'Y')) {
+        e.preventDefault();
+        redo();
+        return;
+      }
 
       if (e.key === 'Escape') {
         shortcutBuf = '';
