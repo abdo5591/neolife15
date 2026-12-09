@@ -1753,12 +1753,21 @@
       .sheet{page-break-after:always;padding:6mm 4mm}
       .sheet:last-child{page-break-after:auto}
       .sheet-title{font-size:16px;font-weight:700;margin-bottom:6mm}
-      .sheet img{width:100%;height:auto;display:block;margin-bottom:6mm;max-height:70vh;object-fit:contain}
+      .sheet img{width:100%;height:auto;display:block;margin-bottom:6mm;max-height:52vh;object-fit:contain}
       .missing{padding:20px;color:#b91c1c;text-align:center}
-      table.ptable{width:100%;border-collapse:collapse}
-      table.ptable th,table.ptable td{border-bottom:1px solid #e2e8f0;padding:5px 8px;text-align:left;font-size:11.5px;vertical-align:middle}
-      table.ptable th{color:#64748b;text-transform:uppercase;font-size:10px}
-      table.ptable td.imgcell img{width:30px;height:30px;object-fit:cover;border-radius:5px;background:#f1f5f9}
+      /* A clean table, not a broken one: a row is never split across a page break — if a row
+         doesn't fit in what's left of the current page, the WHOLE table (or, once it's too tall
+         for one page on its own, the rest of it) moves to start cleanly at the top of the next
+         page instead of leaving one orphaned row under the image with a mostly-blank page after
+         it. If a table is ever too long to fit on a single page, it still continues onto further
+         pages — but the header row repeats at the top of each one, so every page reads as a
+         proper table of its own rather than a stray continuation. */
+      table.ptable{width:100%;border-collapse:collapse;page-break-inside:auto}
+      table.ptable thead{display:table-header-group}
+      table.ptable tr{page-break-inside:avoid;page-break-after:auto}
+      table.ptable th,table.ptable td{border-bottom:1px solid #e2e8f0;padding:4px 7px;text-align:left;font-size:11px;vertical-align:middle}
+      table.ptable th{color:#64748b;text-transform:uppercase;font-size:9.5px}
+      table.ptable td.imgcell img{width:26px;height:26px;object-fit:cover;border-radius:5px;background:#f1f5f9}
     </style></head><body>${sheets}</body></html>`;
 
     const w = window.open('', '_blank');
