@@ -2656,16 +2656,29 @@
       const zoneOrder = (floor.zones || []).map(z => z.name);
       (floor.placements || []).forEach(p => {
         const cat = proposalCategoryForCode(p.code);
-        if (!cat) return;
-        const c = catalogByCode[p.code];
-        const price = c && c.price ? (Number(c.price) || 0) : 0;
-        catTotals[cat] += p.qty;
-        catPrice[cat] += price * p.qty;
-        grandTotal += price * p.qty;
-        const z = zoneForPoint(floor, p.x, p.y);
-        const zoneName = z ? z.name : 'غير مخصص';
-        if (!roomsMap[zoneName]) roomsMap[zoneName] = {};
-        roomsMap[zoneName][cat] = (roomsMap[zoneName][cat] || 0) + p.qty;
+        if (cat) {
+          const c = catalogByCode[p.code];
+          const price = c && c.price ? (Number(c.price) || 0) : 0;
+          catTotals[cat] += p.qty;
+          catPrice[cat] += price * p.qty;
+          grandTotal += price * p.qty;
+          const z = zoneForPoint(floor, p.x, p.y);
+          const zoneName = z ? z.name : 'غير مخصص';
+          if (!roomsMap[zoneName]) roomsMap[zoneName] = {};
+          roomsMap[zoneName][cat] = (roomsMap[zoneName][cat] || 0) + p.qty;
+        }
+        // Accessories attached to this placement (brackets, converters, etc.) count toward
+        // the same category's price/total — they're billable extras of the parent device —
+        // but aren't broken out as their own room-matrix cells, same simplification the
+        // legend's own "+N accessories" badge already makes.
+        (p.accessories || []).forEach(a => {
+          const accCat = proposalCategoryForCode(a.code) || cat;
+          if (!accCat) return;
+          const ac = catalogByCode[a.code];
+          const accPrice = ac && ac.price ? (Number(ac.price) || 0) : 0;
+          catPrice[accCat] += accPrice * a.qty;
+          grandTotal += accPrice * a.qty;
+        });
       });
       const roomNames = Object.keys(roomsMap).sort((a, b) => {
         const ia = zoneOrder.indexOf(a), ib = zoneOrder.indexOf(b);
