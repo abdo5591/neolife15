@@ -3714,8 +3714,11 @@
     $('#svcCommissionKnxWrap').style.display = usedGroups.has('knx') ? '' : 'none';
     $('#svcCommissionElvWrap').style.display = usedGroups.has('elv') ? '' : 'none';
     $('#svcShopDrawings').checked = false;
-    $('#svcCommissionKnx').value = '';
-    $('#svcCommissionElv').value = '';
+    // Shares the same commissioningPrices the Legend panel's "All Floors" tab and the CSV export
+    // use (lighting = KNX/control group, security = ELV/security group), so a price the engineer
+    // already typed there shows up here too instead of being asked for twice.
+    $('#svcCommissionKnx').value = commissioningPrices.lighting || '';
+    $('#svcCommissionElv').value = commissioningPrices.security || '';
     $('#proposalOverlay').classList.remove('hidden');
     setTimeout(() => input.focus(), 50);
   }
@@ -3736,10 +3739,18 @@
       : '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جارِ التجهيز…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">جارِ تجهيز العرض التقديمي…</body></html>';
     w.document.write(placeholder);
     const clientName = ($('#proposalClientName').value || '').trim();
+    // Keep the shared commissioningPrices (also used by the Legend panel and CSV export) in
+    // sync with whatever was typed here, so the engineer only enters each price once.
+    const knxPriceStr = ($('#svcCommissionKnx').value || '').trim();
+    const elvPriceStr = ($('#svcCommissionElv').value || '').trim();
+    let pricesChanged = false;
+    if (knxPriceStr && commissioningPrices.lighting !== knxPriceStr) { commissioningPrices.lighting = knxPriceStr; pricesChanged = true; }
+    if (elvPriceStr && commissioningPrices.security !== elvPriceStr) { commissioningPrices.security = elvPriceStr; pricesChanged = true; }
+    if (pricesChanged) scheduleDraftSave();
     const services = {
       shopDrawings: !!$('#svcShopDrawings').checked,
-      commissionKnx: parseFloat($('#svcCommissionKnx').value) || 0,
-      commissionElv: parseFloat($('#svcCommissionElv').value) || 0
+      commissionKnx: parseFloat(knxPriceStr) || 0,
+      commissionElv: parseFloat(elvPriceStr) || 0
     };
     const data = buildProposalData(clientName, lang, services);
     const html = buildProposalHtml(data);
