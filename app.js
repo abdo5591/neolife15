@@ -1894,9 +1894,31 @@
   // Tab-separated (not comma) so pasting this straight into Excel/Sheets drops each value into
   // its own cell — exactly like copying two columns out of a spreadsheet — rather than landing as
   // one comma-joined string in a single cell.
+  // Where a code sits in the live Customize order: [group index, system index, code's own
+  // index within that system's code list]. Read fresh off `systemsData` every call (not
+  // hardcoded) so re-ordering groups/systems from Customize is reflected immediately, with no
+  // code change needed here. A code that isn't in any system sorts after every placed code
+  // that is, keeping its original (placement-order) position relative to other such codes —
+  // Array#sort is stable, so that fallback ordering is preserved rather than scrambled.
+  function systemOrderKey(code) {
+    const groups = (systemsData && systemsData.groups) || [];
+    for (let gi = 0; gi < groups.length; gi++) {
+      const systems = groups[gi].systems || [];
+      for (let si = 0; si < systems.length; si++) {
+        const idx = (systems[si].codes || []).indexOf(code);
+        if (idx !== -1) return [gi, si, idx];
+      }
+    }
+    return [Infinity, Infinity, Infinity];
+  }
   function csvText() {
     const totals = aggregateAllFloors();
-    return Object.entries(totals).map(([code, qty]) => `${code}\t${qty}`).join('\n');
+    const codes = Object.keys(totals);
+    codes.sort((a, b) => {
+      const ka = systemOrderKey(a), kb = systemOrderKey(b);
+      return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
+    });
+    return codes.map(code => `${code}\t${totals[code]}`).join('\n');
   }
   function openCsv() {
     $('#csvOut').value = csvText();
