@@ -169,6 +169,9 @@
   #replaceSearch{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
   #replaceList{max-height:260px;overflow-y:auto}
 
+  /* ---- Smart Home Proposal client-name modal ---- */
+  #proposalClientName{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin:10px 0;font-size:14px}
+
   /* ---- Accessories inside popup ---- */
   #accessorySearch{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px}
   #accessoryList{max-height:260px;overflow-y:auto}
@@ -593,6 +596,19 @@
     <div class="legend-actions">
       <button class="btn ghost" id="btnCopyCsv"><i class="fa-regular fa-copy"></i> Copy to Clipboard</button>
       <button class="btn primary" id="btnDownloadCsv"><i class="fa-solid fa-download"></i> Download CSV</button>
+    </div>
+  </div>
+</div>
+
+<!-- Smart Home Proposal — client name modal -->
+<div id="proposalOverlay" class="overlay hidden">
+  <div class="popup bigmodal" style="width:420px">
+    <button class="closeModal" id="closeProposalModal"><i class="fa-solid fa-xmark"></i></button>
+    <h2>توليد عرض تقديمي</h2>
+    <div class="sub">اسم العميل سيظهر على غلاف العرض التقديمي</div>
+    <input id="proposalClientName" placeholder="اسم العميل">
+    <div class="legend-actions">
+      <button class="btn gold" id="btnProposalConfirm"><i class="fa-solid fa-file-invoice"></i> توليد العرض</button>
     </div>
   </div>
 </div>

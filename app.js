@@ -2310,7 +2310,11 @@
       printFloorsWithLegend(mode);
     });
     const btnGenerateProposal = $('#btnGenerateProposal');
-    if (btnGenerateProposal) btnGenerateProposal.addEventListener('click', generateProposal);
+    if (btnGenerateProposal) btnGenerateProposal.addEventListener('click', openProposalModal);
+    $('#closeProposalModal').addEventListener('click', closeProposalModal);
+    $('#proposalOverlay').addEventListener('click', (e) => { if (e.target.id === 'proposalOverlay') closeProposalModal(); });
+    $('#btnProposalConfirm').addEventListener('click', confirmGenerateProposal);
+    $('#proposalClientName').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmGenerateProposal(); });
 
     $('#btnExportCsv').addEventListener('click', openCsv);
     $('#closeCsv').addEventListener('click', () => $('#csvOverlay').classList.add('hidden'));
@@ -3209,22 +3213,35 @@
 </body></html>`;
   }
 
-  function generateProposal() {
+  // Opens the proposal's own on-page client-name modal rather than window.prompt(): a native
+  // prompt() blocks the ENTIRE page (including whichever tab window.open() would land on),
+  // and browsers simply suppress it outright once the calling tab isn't the focused one — the
+  // prompt never even shows. An in-page modal has none of that: it costs no focus, so the
+  // confirm button's own click is the direct user gesture that opens the print window.
+  function openProposalModal() {
     const hasDevices = floors.some(f => (f.placements || []).length);
     if (!hasDevices) {
       alert('لا توجد أجهزة موضوعة في المشروع بعد. ضع الأجهزة على المخطط أولاً ثم أعد المحاولة.');
       return;
     }
-    // window.open() MUST be the very first thing this click handler does: it only counts as
-    // a direct response to the user's click (and so is allowed past the popup blocker) while
-    // no blocking dialog (prompt/alert) has run yet. Call it first, show a "preparing..."
-    // placeholder in it, THEN ask for the client name and fill it in afterwards.
+    const input = $('#proposalClientName');
+    input.value = '';
+    $('#proposalOverlay').classList.remove('hidden');
+    setTimeout(() => input.focus(), 50);
+  }
+  function closeProposalModal() {
+    $('#proposalOverlay').classList.add('hidden');
+  }
+  function confirmGenerateProposal() {
+    // The very first thing this handler does is window.open() — it's a direct response to
+    // THIS click, so the popup blocker allows it. Everything else (building the HTML, filling
+    // it in) happens after, inside the already-open window.
     const w = window.open('', '_blank');
+    closeProposalModal();
     if (!w) { alert('تم حظر فتح نافذة جديدة. فعّل النوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.'); return; }
     w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جارِ التجهيز…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">جارِ تجهيز العرض التقديمي…</body></html>');
-    const clientName = prompt('اسم العميل (سيظهر على غلاف العرض التقديمي):', '');
-    if (clientName === null) { w.close(); return; }
-    const data = buildProposalData(clientName.trim());
+    const clientName = ($('#proposalClientName').value || '').trim();
+    const data = buildProposalData(clientName);
     const html = buildProposalHtml(data);
     w.document.open();
     w.document.write(html);
