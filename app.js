@@ -3211,12 +3211,17 @@
       alert('لا توجد أجهزة موضوعة في المشروع بعد. ضع الأجهزة على المخطط أولاً ثم أعد المحاولة.');
       return;
     }
-    const clientName = prompt('اسم العميل (سيظهر على غلاف العرض التقديمي):', '');
-    if (clientName === null) return;
-    const data = buildProposalData(clientName.trim());
-    const html = buildProposalHtml(data);
+    // window.open() MUST be the very first thing this click handler does: it only counts as
+    // a direct response to the user's click (and so is allowed past the popup blocker) while
+    // no blocking dialog (prompt/alert) has run yet. Call it first, show a "preparing..."
+    // placeholder in it, THEN ask for the client name and fill it in afterwards.
     const w = window.open('', '_blank');
     if (!w) { alert('تم حظر فتح نافذة جديدة. فعّل النوافذ المنبثقة لهذا الموقع ثم أعد المحاولة.'); return; }
+    w.document.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>جارِ التجهيز…</title></head><body style="font-family:sans-serif;padding:60px;text-align:center;color:#8d93a3">جارِ تجهيز العرض التقديمي…</body></html>');
+    const clientName = prompt('اسم العميل (سيظهر على غلاف العرض التقديمي):', '');
+    if (clientName === null) { w.close(); return; }
+    const data = buildProposalData(clientName.trim());
+    const html = buildProposalHtml(data);
     w.document.open();
     w.document.write(html);
     w.document.close();
