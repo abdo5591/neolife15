@@ -2485,6 +2485,12 @@
       const mode = $('#legendPrintMode .seg-btn.active')?.dataset.mode || 'per-floor';
       printFloorsWithLegend(mode);
     });
+    document.querySelectorAll('#proposalColorMode .seg-btn').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('#proposalColorMode .seg-btn').forEach(o => o.classList.remove('active'));
+        b.classList.add('active');
+      });
+    });
     const btnGenerateProposal = $('#btnGenerateProposal');
     if (btnGenerateProposal) btnGenerateProposal.addEventListener('click', openProposalModal);
     $('#closeProposalModal').addEventListener('click', closeProposalModal);
@@ -3034,7 +3040,7 @@
   .cover{background:var(--navy2);color:#fff;position:relative}
   .cover-lines{position:absolute;right:0;bottom:0;width:90mm;height:140mm;opacity:.12;background:repeating-linear-gradient(45deg,var(--gold) 0 1px,transparent 1px 10px)}
   .cover-top{padding:22mm 20mm 0;position:relative;z-index:2}
-  .cover-mid{padding:52mm 20mm 0;position:relative;z-index:2;max-width:140mm}
+  .cover-mid{padding:36mm 20mm 0;position:relative;z-index:2;max-width:140mm}
   .cover-eyebrow{font-size:12.5px;letter-spacing:.2em;color:var(--goldL);font-weight:800;font-family:'Plus Jakarta Sans',sans-serif}
   .cover-title{font-size:46px;font-weight:700;line-height:1.3;margin:16px 0 12px}
   .cover-title .accent{color:var(--gold)}
@@ -3056,7 +3062,10 @@
   .net-node .circ svg{width:26px;height:26px}
   .net-node .cnt{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:var(--navy2);color:#fff;font-size:8.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;font-family:'Plus Jakarta Sans',sans-serif}
   .net-node b{display:block;font-size:12px;font-weight:700;color:var(--navy2)}
-  .net-bullets{padding:0 20mm;margin-top:-10mm}
+  /* .net-wrap's nodes are absolutely positioned and the bottom node's icon+label can run a
+     few px past its 480px box, so this gets real clearance (not a negative margin) to avoid
+     colliding with that bottom node's label. */
+  .net-bullets{padding:0 20mm;margin-top:14mm}
 
   /* ===== PAGE 3 — SYSTEMS LIST (merged card 9+12+8 in Midnight Gold) ===== */
   .sl-page-head{padding:20mm 20mm 0}
@@ -3085,7 +3094,7 @@
   .sd-bullet .chk{width:18px;height:18px;border-radius:50%;background:var(--gold);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;flex:0 0 auto;margin-top:1px}
   table.devtbl{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:16px}
   table.devtbl thead th{background:var(--navy2);color:#fff;font-size:10.5px;text-transform:uppercase;padding:10px 10px;text-align:right;font-family:'Plus Jakarta Sans',sans-serif}
-  table.devtbl td{padding:8px 9px;border-bottom:1px solid var(--line)}
+  table.devtbl td{padding:8px 9px;border-bottom:1px solid var(--line);text-align:right}
   .sd-total{margin-top:12px;text-align:left;font-size:15px;color:var(--navy2);font-weight:700;font-family:'Plus Jakarta Sans',sans-serif}
   .sd-sep{height:1px;background:var(--line);margin:0 20mm}
 
@@ -3133,51 +3142,53 @@
 
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important;color-adjust:exact!important}
   .prn-only{display:none}
-  /* Printed paper, not a screen: the design's solid navy/gold fills look great lit up on
-     screen, but on paper every one of those blocks is a full-bleed band of ink across an
-     entire page, repeated on every page — heavy, slow to print and quick to drain a cartridge.
-     This swaps each solid fill for the same navy/gold used as text and a thin border instead,
-     so the printed copy reads in the same brand colors without the ink cost. Screen/PDF-preview
-     keeps the richer look above; only an actual print (or "print to PDF") picks this up. */
+  /* Two different printed outputs, both reached through the browser's print dialog ("Print" or
+     "Save as PDF"): plain print/PDF keeps the full-color design below (right for sharing online
+     or by email); choosing "ink-saving" in the generator modal adds body.ink-light, which is the
+     only thing these overrides key on. On paper, the design's solid navy/gold fills are a
+     full-bleed band of ink repeated on every page — heavy, slow to print and quick to drain a
+     cartridge — so ink-light swaps each one for the same navy/gold used as text and a thin
+     border instead: same brand colors, a fraction of the ink. */
   @media print{
     body{background:#fff}
     .pagewrap{padding:0;max-width:none;margin:0}
     .sheet{height:297mm;min-height:0;overflow:hidden;box-shadow:none;margin:0 auto;page-break-after:always}
     .sheet:last-child{page-break-after:auto}
-    .scr-only{display:none}
-    .prn-only{display:inline-block}
 
-    .cover{background:#fff;color:var(--navy2);border:1px solid var(--line)}
-    .cover-lines{opacity:.06}
-    .cover-sub{color:#5b6472}
-    .cover-bottom{border-top:1px solid var(--line);color:var(--gray)}
-    .cover-bottom b{color:var(--navy2)}
-    .logo-tagline{color:var(--gray)}
+    body.ink-light .scr-only{display:none}
+    body.ink-light .prn-only{display:inline-block}
 
-    .sd-hero{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2);padding:14mm 20mm 10mm}
-    .sd-hero .ic{background:transparent;border:1.5px solid var(--gold)}
-    .sd-hero .ic svg{fill:var(--navy2)}
-    .sd-hero .meta{color:var(--gray)}
+    body.ink-light .cover{background:#fff;color:var(--navy2);border:1px solid var(--line)}
+    body.ink-light .cover-lines{opacity:.06}
+    body.ink-light .cover-sub{color:#5b6472}
+    body.ink-light .cover-bottom{border-top:1px solid var(--line);color:var(--gray)}
+    body.ink-light .cover-bottom b{color:var(--navy2)}
+    body.ink-light .logo-tagline{color:var(--gray)}
 
-    .mcard{background:#fff;color:var(--navy2);border:1px solid var(--navy2);box-shadow:none}
-    .mcard .tx b{color:var(--navy2)}
-    .mcard .ic{background:transparent;border:1.5px solid var(--gold)}
-    .mcard .ic svg{fill:var(--navy2)}
-    .mcard .cnt{background:transparent;border:1px solid var(--gold);color:var(--navy2)}
-    .mcard .num{color:rgba(13,24,48,.07)}
+    body.ink-light .sd-hero{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2);padding:14mm 20mm 10mm}
+    body.ink-light .sd-hero .ic{background:transparent;border:1.5px solid var(--gold)}
+    body.ink-light .sd-hero .ic svg{fill:var(--navy2)}
+    body.ink-light .sd-hero .meta{color:var(--gray)}
 
-    table.devtbl thead th{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2)}
-    table.dlm thead th{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2)}
-    table.dlm tbody tr.floor-row td{background:#fff;color:var(--navy2);border-top:1px solid var(--gold);border-bottom:1px solid var(--gold)}
-    table.dlm tbody tr.total-row td{background:#fff;color:var(--navy2);border-top:2px solid var(--navy2)}
-    table.dlm tbody tr:nth-child(even){background:#fff}
+    body.ink-light .mcard{background:#fff;color:var(--navy2);border:1px solid var(--navy2);box-shadow:none}
+    body.ink-light .mcard .tx b{color:var(--navy2)}
+    body.ink-light .mcard .ic{background:transparent;border:1.5px solid var(--gold)}
+    body.ink-light .mcard .ic svg{fill:var(--navy2)}
+    body.ink-light .mcard .cnt{background:transparent;border:1px solid var(--gold);color:var(--navy2)}
+    body.ink-light .mcard .num{color:rgba(13,24,48,.07)}
 
-    .pr-row.total{background:#fff;color:var(--navy2);border:2px solid var(--navy2);box-shadow:none}
+    body.ink-light table.devtbl thead th{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2)}
+    body.ink-light table.dlm thead th{background:#fff;color:var(--navy2);border-bottom:2px solid var(--navy2)}
+    body.ink-light table.dlm tbody tr.floor-row td{background:#fff;color:var(--navy2);border-top:1px solid var(--gold);border-bottom:1px solid var(--gold)}
+    body.ink-light table.dlm tbody tr.total-row td{background:#fff;color:var(--navy2);border-top:2px solid var(--navy2)}
+    body.ink-light table.dlm tbody tr:nth-child(even){background:#fff}
 
-    .scope-col{background:#fff;border:1px solid var(--navy2)}
-    .scope-col h3 .tag{background:#fff;border:1px solid var(--navy2);color:var(--navy2)}
+    body.ink-light .pr-row.total{background:#fff;color:var(--navy2);border:2px solid var(--navy2);box-shadow:none}
 
-    .closing-logo .en{color:var(--gray)}
+    body.ink-light .scope-col{background:#fff;border:1px solid var(--navy2)}
+    body.ink-light .scope-col h3 .tag{background:#fff;border:1px solid var(--navy2);color:var(--navy2)}
+
+    body.ink-light .closing-logo .en{color:var(--gray)}
   }
   @page{size:A4;margin:0}
 `;
@@ -3808,7 +3819,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>${proposalCss()}</style>
-</head><body style="font-family:${S.bodyFont}">
+</head><body class="${data.lightPrint ? 'ink-light' : ''}" style="font-family:${S.bodyFont}">
 <div class="pagewrap">${pages.join('\n')}</div>
 <script>${net.script}</script>
 </body></html>`;
@@ -3837,6 +3848,7 @@
     $('#svcCommissionKnxWrap').style.display = usedGroups.has('knx') ? '' : 'none';
     $('#svcCommissionElvWrap').style.display = usedGroups.has('elv') ? '' : 'none';
     $('#svcShopDrawings').checked = false;
+    document.querySelectorAll('#proposalColorMode .seg-btn').forEach(o => o.classList.toggle('active', o.dataset.mode === 'color'));
     // Shares the same commissioningPrices the Legend panel's "All Floors" tab and the CSV export
     // use (lighting = KNX/control group, security = ELV/security group), so a price the engineer
     // already typed there shows up here too instead of being asked for twice.
@@ -3877,6 +3889,7 @@
       commissionElv: parseFloat(elvPriceStr) || 0
     };
     const data = buildProposalData(clientName, lang, services);
+    data.lightPrint = $('#proposalColorMode .seg-btn.active')?.dataset.mode === 'light';
     const html = buildProposalHtml(data);
     w.document.open();
     w.document.write(html);

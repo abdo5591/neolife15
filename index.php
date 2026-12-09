@@ -623,6 +623,13 @@
       <label><input type="radio" name="proposalLang" value="ar" checked> العربية</label>
       <label><input type="radio" name="proposalLang" value="en"> English</label>
     </div>
+    <div style="margin:0 0 10px">
+      <label style="font-size:12.5px;display:block;margin-bottom:5px;color:var(--ink-2)">نسخة الألوان</label>
+      <div class="seg-toggle" id="proposalColorMode">
+        <button type="button" class="seg-btn active" data-mode="color">ملوّنة (للمشاركة الإلكترونية)</button>
+        <button type="button" class="seg-btn" data-mode="light">موفّرة للحبر (للطباعة الورقية)</button>
+      </div>
+    </div>
     <div id="proposalServices" style="margin:4px 0 10px;display:flex;flex-direction:column;gap:9px">
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
         <input type="checkbox" id="svcShopDrawings"> مخططات التنفيذ Shop Drawings (200.000 ر.ع)
