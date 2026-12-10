@@ -223,6 +223,13 @@
 
   #csvOut{width:100%;height:200px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;border:1px solid var(--border);border-radius:8px;padding:10px;resize:vertical}
 
+  /* Per-bundle-device accessory-summary notes, under the CSV textarea — each copied on its own,
+     deliberately kept out of the pasteable CSV text itself (see renderCsvBundleNotes() in app.js). */
+  .csv-bundle-note{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-bottom:8px;background:var(--bg-2, #f8fafc)}
+  .csv-bundle-note-head{font-size:12.5px;margin-bottom:4px}
+  .csv-bundle-note-text{font-size:12px;color:var(--ink-2);line-height:1.5;margin-bottom:6px}
+  .csv-bundle-note .btn{font-size:11.5px;padding:4px 10px}
+
   .pdfpicker-toolbar{display:flex;gap:8px;margin-bottom:10px}
   #pdfPickerBody{overflow-y:auto;flex:1;padding:2px 2px 4px}
   .pdfpicker-file{margin-bottom:18px}
@@ -610,6 +617,7 @@
       <button class="btn ghost" id="btnCopyCsv"><i class="fa-regular fa-copy"></i> Copy to Clipboard</button>
       <button class="btn primary" id="btnDownloadCsv"><i class="fa-solid fa-download"></i> Download CSV</button>
     </div>
+    <div id="csvBundleNotes" class="hidden"></div>
   </div>
 </div>
 

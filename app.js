@@ -1648,6 +1648,23 @@
   let commissioningPrices = { lighting: '', security: '' };
   const COMMISSIONING_DAFTRA_CODE = '000002';
   const SHOP_DRAWINGS_CODE = '86881'; // DETAILED SHOP DRAWINGS — real catalog item, always-mandatory last line
+
+  // ---------- bundle (rack/cabinet) vs. normal accessories ----------
+  // A placed device whose OWN catalog code is itself one of the picker's "ACCESSORIES" codes
+  // (accessorySystemCodes(), same pool the "+ Add Accessories" popup lists) is an enclosure/bundle
+  // device (a rack cabinet, etc.) — a catalog item that's primarily meant to be attached as an
+  // accessory to something else, even when it's placed here as its own top-level device. Its own
+  // attached accessories (switches, shelves, PDUs, cable managers...) are never priced/itemized as
+  // their own quotation lines: their real catalog prices are summed into the bundle device's own
+  // row price (added to its own catalog price), and a copy-paste-ready summary of their names is
+  // offered separately (never spliced into the pasteable CSV rows themselves — see openCsv()).
+  // A device NOT in that list (a camera, speaker, door phone, access point...) is a "normal"
+  // device — its own accessories stay individual, real, itemized quotation lines; this file only
+  // changes WHERE those lines sit (grouped directly under their own parent device, instead of
+  // wherever systemOrderKey would otherwise scatter them).
+  function bundleAccessoryCodeSet() {
+    return new Set(accessorySystemCodes() || []);
+  }
   // Finds a top-level system group by its Arabic label (live systemsData, not the committed
   // baseline file — Customize-screen edits only exist in the live config fetched at runtime).
   function groupIndexByLabelAr(label) {
@@ -2059,18 +2076,51 @@
     }
     return [Infinity, Infinity, Infinity];
   }
-  // Builds the quotation rows in order: ordinary placed codes (sorted by live system/Customize
-  // order), with the two fixed "COMMISSIONING" lines spliced in right after the last item of each
-  // relevant system group (only when that group actually has items), and DETAILED SHOP DRAWINGS
-  // always appended as the final, mandatory line — ignoring any manual placement of it on a floor.
+  // Groups every placement by its own top-level code (qty summed across all floors, same as
+  // before), and — per parent code — splits its attached accessories into the bundle vs. normal
+  // buckets described above: bundleAccSum/bundleAccItems (lumped, for the parent's own merged
+  // price + the separate copy-paste note) and normalAcc (code -> qty, kept as real itemized lines
+  // of their own, grouped under this same parent).
+  function groupPlacementsByParent() {
+    const bundleSet = bundleAccessoryCodeSet();
+    const parents = {};
+    floors.forEach(f => f.placements.forEach(p => {
+      if (!parents[p.code]) parents[p.code] = { qty: 0, bundleAccSum: 0, bundleAccItems: [], normalAcc: {} };
+      const g = parents[p.code];
+      g.qty += p.qty;
+      const isBundle = bundleSet.has(p.code);
+      (p.accessories || []).forEach(a => {
+        if (a.code === SHOP_DRAWINGS_CODE) return; // never let the mandatory fixed line double up
+        const c = catalogByCode[a.code];
+        if (isBundle) {
+          g.bundleAccSum += (c ? (parseFloat(c.price) || 0) : 0) * a.qty;
+          const existing = g.bundleAccItems.find(x => x.code === a.code);
+          if (existing) existing.qty += a.qty;
+          else g.bundleAccItems.push({ code: a.code, name: c ? c.name : a.code, qty: a.qty });
+        } else {
+          g.normalAcc[a.code] = (g.normalAcc[a.code] || 0) + a.qty;
+        }
+      });
+    }));
+    return parents;
+  }
+  // Builds the quotation rows in order: one row per parent device (sorted by live system/Customize
+  // order), immediately followed by its own "normal" accessory rows (so they sit right under their
+  // device instead of being scattered by catalog order), with the two fixed "COMMISSIONING" lines
+  // spliced in right after the last item of each relevant system group (only when that group
+  // actually has items), and DETAILED SHOP DRAWINGS always appended as the final, mandatory line —
+  // ignoring any manual placement of it on a floor. A bundle/enclosure device (see
+  // bundleAccessoryCodeSet()) that has its own lumped accessories gets its row's price pre-filled
+  // with its own catalog price plus the real summed catalog price of those accessories — never
+  // itemized as their own lines — and a separate (not spliced into these rows) copy-paste note is
+  // returned via the result's `.bundleNotes` for the export modal to offer on its own.
   function quotationRows() {
-    const totals = aggregateAllFloors();
-    delete totals[SHOP_DRAWINGS_CODE];
-    const codes = Object.keys(totals);
-    codes.sort((a, b) => {
+    const parents = groupPlacementsByParent();
+    const sortByOrder = (a, b) => {
       const ka = systemOrderKey(a), kb = systemOrderKey(b);
       return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
-    });
+    };
+    const codes = Object.keys(parents).filter(c => c !== SHOP_DRAWINGS_CODE).sort(sortByOrder);
     const lightingGi = groupIndexByLabelAr('التحكم والإضاءة');
     const securityGi = groupIndexByLabelAr('الأمن والشبكات');
     const hasLighting = lightingGi !== -1 && codes.some(c => systemOrderKey(c)[0] === lightingGi);
@@ -2078,6 +2128,7 @@
     const commissioningRow = (price) => ({ code: COMMISSIONING_DAFTRA_CODE, qty: 1, price: price || '' });
 
     const rows = [];
+    const bundleNotes = [];
     let lightingDone = false, securityDone = false, lastGi = null;
     codes.forEach(code => {
       const gi = systemOrderKey(code)[0];
@@ -2087,19 +2138,62 @@
       if (hasSecurity && !securityDone && lastGi === securityGi && gi !== securityGi) {
         rows.push(commissioningRow(commissioningPrices.security)); securityDone = true;
       }
-      rows.push({ code, qty: totals[code], price: '' });
+      const g = parents[code];
+      if (g.bundleAccItems.length) {
+        const cat = catalogByCode[code];
+        const basePrice = cat ? (parseFloat(cat.price) || 0) : 0;
+        const total = basePrice + g.bundleAccSum;
+        rows.push({ code, qty: g.qty, price: String(Math.round(total * 100) / 100) });
+        bundleNotes.push({
+          code, qty: g.qty,
+          name: (cat ? cat.name : code),
+          text: g.bundleAccItems.map(a => `${a.name} x${a.qty}`).join(', '),
+        });
+      } else {
+        rows.push({ code, qty: g.qty, price: '' });
+      }
+      Object.keys(g.normalAcc).sort(sortByOrder).forEach(accCode => {
+        rows.push({ code: accCode, qty: g.normalAcc[accCode], price: '' });
+      });
       lastGi = gi;
     });
     if (hasLighting && !lightingDone) rows.push(commissioningRow(commissioningPrices.lighting));
     if (hasSecurity && !securityDone) rows.push(commissioningRow(commissioningPrices.security));
     rows.push({ code: SHOP_DRAWINGS_CODE, qty: 1, price: '200' });
+    rows.bundleNotes = bundleNotes;
     return rows;
   }
   function csvText() {
     return quotationRows().map(r => `${r.code}\t${r.qty}\t${r.price}`).join('\n');
   }
+  // Renders the per-bundle-device copy-paste note list under the CSV textarea — each one its own
+  // "Copy" action, kept entirely separate from the pasteable CSV text above (never spliced into
+  // one of its rows): the engineer copies a note on its own, when needed, to paste alongside that
+  // item's line in Daftra (e.g. into its description/notes field).
+  function renderCsvBundleNotes(notes) {
+    const wrap = $('#csvBundleNotes');
+    if (!wrap) return;
+    if (!notes || !notes.length) { wrap.innerHTML = ''; wrap.classList.add('hidden'); return; }
+    wrap.classList.remove('hidden');
+    wrap.innerHTML = `<div class="sub" style="margin:12px 0 6px">ملحقات مجمّعة (سعرها مضاف إلى سعر الصنف أعلاه) — انسخ كل ملخص على حدة عند الحاجة</div>` +
+      notes.map((n, i) => `
+        <div class="csv-bundle-note" data-i="${i}">
+          <div class="csv-bundle-note-head"><b>${escapeHtml(n.name)}</b> <span style="color:var(--ink-2)">(${escapeHtml(n.code)})</span></div>
+          <div class="csv-bundle-note-text">${escapeHtml(n.text)}</div>
+          <button type="button" class="btn ghost btn-copy-bundle-note" data-i="${i}"><i class="fa-regular fa-copy"></i> نسخ</button>
+        </div>`).join('');
+    wrap.querySelectorAll('.btn-copy-bundle-note').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const n = notes[parseInt(btn.dataset.i)];
+        try { await navigator.clipboard.writeText(n.text); toast('تم نسخ ملخص الملحقات'); }
+        catch (e) { toast('تعذّر النسخ'); }
+      });
+    });
+  }
   function openCsv() {
-    $('#csvOut').value = csvText();
+    const rows = quotationRows();
+    $('#csvOut').value = rows.map(r => `${r.code}\t${r.qty}\t${r.price}`).join('\n');
+    renderCsvBundleNotes(rows.bundleNotes);
     $('#csvOverlay').classList.remove('hidden');
   }
 
