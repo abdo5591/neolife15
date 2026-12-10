@@ -1648,6 +1648,12 @@
   let commissioningPrices = { lighting: '', security: '' };
   const COMMISSIONING_DAFTRA_CODE = '000002';
   const SHOP_DRAWINGS_CODE = '86881'; // DETAILED SHOP DRAWINGS — real catalog item, always-mandatory last line
+  // CAMERA ACCESSORIES — a fixed Daftra product code (not a real catalog item, like the
+  // COMMISSIONING code above), used for ONE combined line summing every bundle/enclosure device's
+  // lumped accessories across the whole project (see below). Qty is always 1; price is the real
+  // summed catalog price of every such accessory. Placed as the last real line before the always-
+  // mandatory DETAILED SHOP DRAWINGS line, only when there's at least one such accessory anywhere.
+  const CAMERA_ACCESSORIES_DAFTRA_CODE = '000031';
 
   // ---------- bundle (rack/cabinet) vs. normal accessories ----------
   // A placed device whose OWN catalog code is itself one of the picker's "ACCESSORIES" codes
@@ -1655,9 +1661,11 @@
   // device (a rack cabinet, etc.) — a catalog item that's primarily meant to be attached as an
   // accessory to something else, even when it's placed here as its own top-level device. Its own
   // attached accessories (switches, shelves, PDUs, cable managers...) are never priced/itemized as
-  // their own quotation lines: their real catalog prices are summed into the bundle device's own
-  // row price (added to its own catalog price), and a copy-paste-ready summary of their names is
-  // offered separately (never spliced into the pasteable CSV rows themselves — see openCsv()).
+  // their own quotation lines, and never folded into its own row's price either: their real catalog
+  // prices are summed, across every such device in the whole project, into the single
+  // CAMERA_ACCESSORIES_DAFTRA_CODE line described above, and a copy-paste-ready summary of their
+  // names (grouped per device, for readability) is offered separately in the export modal — never
+  // spliced into the pasteable CSV rows themselves (see openCsv()/renderCsvBundleNotes()).
   // A device NOT in that list (a camera, speaker, door phone, access point...) is a "normal"
   // device — its own accessories stay individual, real, itemized quotation lines; this file only
   // changes WHERE those lines sit (grouped directly under their own parent device, instead of
@@ -2108,14 +2116,17 @@
   // order), immediately followed by its own "normal" accessory rows (so they sit right under their
   // device instead of being scattered by catalog order), with the two fixed "COMMISSIONING" lines
   // spliced in right after the last item of each relevant system group (only when that group
-  // actually has items), and DETAILED SHOP DRAWINGS always appended as the final, mandatory line —
-  // ignoring any manual placement of it on a floor. A bundle/enclosure device (see
-  // bundleAccessoryCodeSet()) that has its own lumped accessories gets its row's price pre-filled
-  // with its own catalog price plus the real summed catalog price of those accessories — never
-  // itemized as their own lines — and a separate (not spliced into these rows) copy-paste note is
-  // returned via the result's `.bundleNotes` for the export modal to offer on its own.
+  // actually has items); then — if any bundle/enclosure device anywhere in the project has its own
+  // lumped accessories — ONE combined CAMERA_ACCESSORIES_DAFTRA_CODE line (qty 1, price = the real
+  // summed catalog price of every such accessory project-wide); and DETAILED SHOP DRAWINGS always
+  // appended last of all, ignoring any manual placement of it on a floor. A bundle device's own row
+  // keeps its own ordinary (blank) price, same as any other device — its accessories' value lives
+  // only in that one combined line, never folded into the device's own row. A separate (not
+  // spliced into these rows) copy-paste note per bundle device is returned via the result's
+  // `.bundleNotes`, for the export modal to offer on its own.
   function quotationRows() {
     const parents = groupPlacementsByParent();
+    const bundleSet = bundleAccessoryCodeSet();
     const sortByOrder = (a, b) => {
       const ka = systemOrderKey(a), kb = systemOrderKey(b);
       return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
@@ -2129,6 +2140,7 @@
 
     const rows = [];
     const bundleNotes = [];
+    let bundleAccessoriesTotal = 0;
     let lightingDone = false, securityDone = false, lastGi = null;
     codes.forEach(code => {
       const gi = systemOrderKey(code)[0];
@@ -2139,18 +2151,15 @@
         rows.push(commissioningRow(commissioningPrices.security)); securityDone = true;
       }
       const g = parents[code];
-      if (g.bundleAccItems.length) {
+      rows.push({ code, qty: g.qty, price: '' });
+      if (bundleSet.has(code) && g.bundleAccItems.length) {
+        bundleAccessoriesTotal += g.bundleAccSum;
         const cat = catalogByCode[code];
-        const basePrice = cat ? (parseFloat(cat.price) || 0) : 0;
-        const total = basePrice + g.bundleAccSum;
-        rows.push({ code, qty: g.qty, price: String(Math.round(total * 100) / 100) });
         bundleNotes.push({
           code, qty: g.qty,
           name: (cat ? cat.name : code),
           text: g.bundleAccItems.map(a => `${a.name} x${a.qty}`).join(', '),
         });
-      } else {
-        rows.push({ code, qty: g.qty, price: '' });
       }
       Object.keys(g.normalAcc).sort(sortByOrder).forEach(accCode => {
         rows.push({ code: accCode, qty: g.normalAcc[accCode], price: '' });
@@ -2159,6 +2168,9 @@
     });
     if (hasLighting && !lightingDone) rows.push(commissioningRow(commissioningPrices.lighting));
     if (hasSecurity && !securityDone) rows.push(commissioningRow(commissioningPrices.security));
+    if (bundleAccessoriesTotal > 0) {
+      rows.push({ code: CAMERA_ACCESSORIES_DAFTRA_CODE, qty: 1, price: String(Math.round(bundleAccessoriesTotal * 100) / 100) });
+    }
     rows.push({ code: SHOP_DRAWINGS_CODE, qty: 1, price: '200' });
     rows.bundleNotes = bundleNotes;
     return rows;
@@ -2175,7 +2187,7 @@
     if (!wrap) return;
     if (!notes || !notes.length) { wrap.innerHTML = ''; wrap.classList.add('hidden'); return; }
     wrap.classList.remove('hidden');
-    wrap.innerHTML = `<div class="sub" style="margin:12px 0 6px">ملحقات مجمّعة (سعرها مضاف إلى سعر الصنف أعلاه) — انسخ كل ملخص على حدة عند الحاجة</div>` +
+    wrap.innerHTML = `<div class="sub" style="margin:12px 0 6px">ملحقات مجمّعة — سعرها مضاف ضمن بند "${CAMERA_ACCESSORIES_DAFTRA_CODE}" في آخر الكوتيشن — انسخ كل ملخص على حدة عند الحاجة</div>` +
       notes.map((n, i) => `
         <div class="csv-bundle-note" data-i="${i}">
           <div class="csv-bundle-note-head"><b>${escapeHtml(n.name)}</b> <span style="color:var(--ink-2)">(${escapeHtml(n.code)})</span></div>
