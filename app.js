@@ -3106,10 +3106,13 @@
   .pr-row{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
   .pr-row.total{background:var(--navy2);color:#fff;font-weight:700;padding:14px 16px;border-radius:4px;margin-top:9px;font-size:16px;font-family:'Plus Jakarta Sans',sans-serif}
   .pr-subhead{font-size:11px;letter-spacing:.1em;color:var(--gold);font-weight:800;margin:16px 0 2px;font-family:'Plus Jakarta Sans',sans-serif}
-  .thanks{margin:18mm 20mm 0;padding:18px 20px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--gray);line-height:1.95}
+  .thanks{margin:10mm 20mm 0;padding:14px 20px;border:1px solid var(--line);border-radius:4px;font-size:13px;color:var(--gray);line-height:1.7}
   .thanks b{color:var(--navy2)}
-  .closing-logo{margin:14mm 20mm 0;display:flex;flex-direction:column;align-items:center;gap:6px}
-  .closing-logo img{height:24px}
+  /* Sits right under the thank-you line on the price-summary page; kept deliberately small
+     since that page's own content (one row per used category, plus services/subtotal/VAT/total)
+     can run long on a project using most systems, and .sheet clips anything past 297mm in print. */
+  .closing-logo{margin:2mm 20mm 0;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .closing-logo img{height:14px}
   .closing-logo .en{font-size:9.5px;letter-spacing:.14em;color:var(--gray)}
 
   /* ===== PAGE — INTRODUCTION & SCOPE OF WORK ===== */
@@ -3508,17 +3511,31 @@
   }
 
   // KNX and ELV overview sections share one printed page (one logo header, one footer) instead
-  // of each getting its own near-empty page.
+  // of each getting its own near-empty page — but only when both actually fit on it: each
+  // section head renders ~126px tall and each mcard a uniform 70px (measured directly, since
+  // unlike the matrix table these aren't uniform rows to begin with), and .sheet clips overflow
+  // in print, so a project using most/all systems (many KNX + many ELV categories) used to
+  // silently lose however many ELV cards ran past the bottom edge. Past MAX_COMBINED_CARDS,
+  // give ELV its own page instead of risking that.
   function proposalSystemsOverviewPage(data) {
-    const knx = proposalSystemsListSection(data, 'knx', 'knxListH1', 'knxListEyebrow', 'knxListSub');
-    const elv = proposalSystemsListSection(data, 'elv', 'elvListH1', 'elvListEyebrow', 'elvListSub');
-    if (!knx && !elv) return '';
-    return `
+    const knxHtml = proposalSystemsListSection(data, 'knx', 'knxListH1', 'knxListEyebrow', 'knxListSub');
+    const elvHtml = proposalSystemsListSection(data, 'elv', 'elvListH1', 'elvListEyebrow', 'elvListSub');
+    if (!knxHtml && !elvHtml) return [];
+    const countIn = groupKey => PROPOSAL_CATEGORIES.filter(c => c.group === groupKey && data.catTotals[c.key] > 0).length;
+    const MAX_COMBINED_CARDS = 10;
+    const page = inner => `
     <div class="sheet">
       <div class="sl-page-head">${proposalLogoBlock('navy', data.lang)}</div>
-      ${knx}${knx && elv ? '<div class="sd-sep" style="margin:18px 20mm"></div>' : ''}${elv}
+      ${inner}
       ${proposalFoot()}
     </div>`;
+    if (knxHtml && elvHtml && (countIn('knx') + countIn('elv')) <= MAX_COMBINED_CARDS) {
+      return [page(`${knxHtml}<div class="sd-sep" style="margin:18px 20mm"></div>${elvHtml}`)];
+    }
+    const pages = [];
+    if (knxHtml) pages.push(page(knxHtml));
+    if (elvHtml) pages.push(page(elvHtml));
+    return pages;
   }
 
   // Paginates the room x category matrix into print-sized .sheet pages (~24 rows each),
@@ -3808,7 +3825,7 @@
       proposalCoverPage(data),
       proposalIntroPage(data.lang),
       net.html,
-      proposalSystemsOverviewPage(data),
+      ...proposalSystemsOverviewPage(data),
       ...proposalMatrixPages(data),
       ...proposalSystemDetailPages(data),
       proposalPricePage(data)
