@@ -192,6 +192,9 @@
   .dp-accessory-row .qtystepper span{width:28px;font-size:12.5px}
   .dp-accessory-row .removeAcc{border:none;background:none;color:var(--ink-2);width:24px;height:24px;border-radius:999px}
   .dp-accessory-row .removeAcc:hover{background:#fee2e2;color:var(--danger)}
+  .dp-accessory-row .pprice{color:var(--accent);font-weight:600}
+  .dp-accessories-total{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink);border-top:1px solid var(--border);margin-top:6px;padding-top:8px}
+  .dp-accessories-total span:last-child{color:var(--accent)}
 
   /* Hover preview: a larger image + extra details shown while the pointer is over an accessory
      row. Always present in the DOM (see index.php), hidden via opacity/transform only — never
@@ -560,6 +563,7 @@
       <div id="dpAccessoriesWrap" class="dp-accessories-wrap hidden">
         <div class="dp-accessories-head">Accessories</div>
         <div id="dpAccessoriesList"></div>
+        <div id="dpAccessoriesTotal" class="dp-accessories-total hidden"></div>
       </div>
       <div class="dp-actions">
         <button class="btn ghost" id="btnReplace"><i class="fa-solid fa-right-left"></i> Replace</button>

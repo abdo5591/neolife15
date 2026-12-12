@@ -1584,8 +1584,8 @@
       headEl.onmouseleave = hideAccHoverPreview;
     }
 
-    $('#qtyMinus').onclick = () => { if (placement.qty > 1) pushHistory(); placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
-    $('#qtyPlus').onclick = () => { pushHistory(); placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
+    $('#qtyMinus').onclick = () => { if (placement.qty > 1) pushHistory(); placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; updateAccessoriesTotal(placement); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
+    $('#qtyPlus').onclick = () => { pushHistory(); placement.qty += 1; $('#qtyVal').textContent = placement.qty; updateAccessoriesTotal(placement); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
     $('#btnDelete').onclick = () => {
       pushHistory();
       floor.placements = floor.placements.filter(p => p.id !== placement.id);
@@ -1628,8 +1628,10 @@
     };
   }
   // Renders the list of accessories currently attached to this one placement (not a catalog-wide
-  // thing — each placed device keeps its own accessories array), each with its own qty stepper
-  // and a remove button; hides the whole section when there are none.
+  // thing — each placed device keeps its own accessories array), each with its own qty stepper,
+  // its own catalog price shown right in the row, and a remove button; hides the whole section
+  // when there are none. Hovering a row still shows the bigger-image/more-details floating preview
+  // (showAccHoverPreview()) — this is just the always-visible pricing, no hover needed for that.
   function renderAccessoriesList(placement) {
     const wrap = $('#dpAccessoriesWrap');
     const list = $('#dpAccessoriesList');
@@ -1638,10 +1640,13 @@
     wrap.classList.remove('hidden');
     list.innerHTML = '';
     accs.forEach((a) => {
-      const c = catalogByCode[a.code] || { name: a.code, code: a.code };
+      const c = catalogByCode[a.code] || { name: a.code, code: a.code, price: 0 };
       const row = el('div', 'dp-accessory-row');
       row.innerHTML = `${imgTag(c.image, 'accimg')}
-        <div class="meta"><div class="pname">${escapeHtml(c.name)}</div><div class="pcode">${escapeHtml(c.code)}</div></div>
+        <div class="meta">
+          <div class="pname">${escapeHtml(c.name)}</div>
+          <div class="pcode">${escapeHtml(c.code)} · <span class="pprice">${money(c.price)}</span></div>
+        </div>
         <div class="qtystepper">
           <button class="accMinus">−</button>
           <span class="accQty">${a.qty}</span>
@@ -1652,12 +1657,14 @@
         if (a.qty > 1) pushHistory();
         a.qty = Math.max(1, a.qty - 1);
         row.querySelector('.accQty').textContent = a.qty;
+        updateAccessoriesTotal(placement);
         scheduleDraftSave(); refreshLegendIfOpen();
       };
       row.querySelector('.accPlus').onclick = () => {
         pushHistory();
         a.qty += 1;
         row.querySelector('.accQty').textContent = a.qty;
+        updateAccessoriesTotal(placement);
         scheduleDraftSave(); refreshLegendIfOpen();
       };
       row.querySelector('.removeAcc').onclick = () => {
@@ -1670,6 +1677,26 @@
       row.addEventListener('mouseleave', hideAccHoverPreview);
       list.appendChild(row);
     });
+    updateAccessoriesTotal(placement);
+  }
+  // Always-visible grand total for the device popup: this placement's own catalog price times its
+  // placed quantity, plus every attached accessory's price times its own quantity — the same total
+  // shown with more detail in the device-header hover preview, and the same total that lands in the
+  // 000031 line for a bundle/enclosure device. Kept in sync on every qty change (accessory or the
+  // device's own), not just when the popup first opens.
+  function updateAccessoriesTotal(placement) {
+    const totalEl = $('#dpAccessoriesTotal');
+    if (!totalEl) return;
+    const accs = placement.accessories || [];
+    if (!accs.length) { totalEl.classList.add('hidden'); totalEl.innerHTML = ''; return; }
+    const cat = catalogByCode[placement.code] || { price: 0 };
+    const ownTotal = (parseFloat(cat.price) || 0) * placement.qty;
+    const accTotal = accs.reduce((s, a) => {
+      const ac = catalogByCode[a.code] || { price: 0 };
+      return s + (parseFloat(ac.price) || 0) * a.qty;
+    }, 0);
+    totalEl.classList.remove('hidden');
+    totalEl.innerHTML = `<span>الإجمالي (الجهاز + الملحقات)</span><span>${money(ownTotal + accTotal)}</span>`;
   }
   // Floating larger-image + details preview, for an accessory row or for the popup's own device
   // header (see index.php for the always-present #accHoverPreview element and its CSS transition).
