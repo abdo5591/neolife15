@@ -193,6 +193,31 @@
     }
     return null; // null = no such system configured yet (vs. [] = configured but empty)
   }
+
+  // ---------- mandatory accessory rule: every outdoor camera always carries its cam box ----------
+  // Looked up live by label every time (same pattern as accessorySystemCodes() above) so it always
+  // tracks whatever system the user has named "OUTDOOR CAMERA" from the Customize screen.
+  function outdoorCameraCodeSet() {
+    const set = new Set();
+    for (const g of (systemsData.groups || [])) {
+      for (const s of (g.systems || [])) {
+        if ((s.label_ar || '').trim().toLowerCase() === 'outdoor camera') (s.codes || []).forEach(c => set.add(c));
+      }
+    }
+    return set;
+  }
+  const OUTDOOR_CAMERA_MANDATORY_ACCESSORY_CODE = 'CAMBCA13W'; // CAM BOX CA-13W (PLASTIC) — always required, 100%
+  // Makes sure a placement that's an outdoor camera always carries its mandatory cam-box accessory
+  // (added automatically, never left to the engineer to remember). Called wherever a placement's
+  // code is set or changed (new placement, Replace) and as a backfill when a project is loaded, so
+  // it's never missing even on projects saved before this rule existed.
+  function ensureMandatoryAccessories(placement) {
+    if (!placement || !outdoorCameraCodeSet().has(placement.code)) return;
+    if (!placement.accessories) placement.accessories = [];
+    if (!placement.accessories.some(a => a.code === OUTDOOR_CAMERA_MANDATORY_ACCESSORY_CODE)) {
+      placement.accessories.push({ code: OUTDOOR_CAMERA_MANDATORY_ACCESSORY_CODE, qty: 1 });
+    }
+  }
   function renderAccessoryPickerList(filterText, targetListEl, onPick) {
     const codes = accessorySystemCodes();
     const list = targetListEl;
@@ -1523,6 +1548,7 @@
   function openPopup(floor, placement) {
     hideMarkerTooltip();
     selectedMarkerId = placement.id;
+    ensureMandatoryAccessories(placement); // self-healing backfill, in case an older save predates this rule
     const c = catalogByCode[placement.code] || { name: placement.code, code: placement.code, price: 0 };
     $('#dpImgWrap').innerHTML = imgTag(c.image);
     $('#dpName').textContent = c.name;
@@ -1549,11 +1575,13 @@
       renderCatalogList('', $('#replaceList'), (newC) => {
         pushHistory();
         placement.code = newC.code;
+        ensureMandatoryAccessories(placement);
         closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
       });
       $('#replaceSearch').oninput = (e) => renderCatalogList(e.target.value, $('#replaceList'), (newC) => {
         pushHistory();
         placement.code = newC.code;
+        ensureMandatoryAccessories(placement);
         closePopup(); renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen();
       });
     };
@@ -2272,7 +2300,7 @@
     }
     floors = (payload.floors || []).map(f => {
       const n = parseInt(f.id.slice(1)); if (n > floorCounter) floorCounter = n;
-      (f.placements || []).forEach(p => { if (!p.id) p.id = 'p' + (++placementCounter); });
+      (f.placements || []).forEach(p => { if (!p.id) p.id = 'p' + (++placementCounter); ensureMandatoryAccessories(p); });
       (f.zones || []).forEach(z => { const zn = parseInt((z.id || 'z0').slice(1)); if (zn > zoneCounter) zoneCounter = zn; });
       return f;
     });
@@ -2494,7 +2522,7 @@
     }
     floors = (payload.floors || []).map(f => {
       const n = parseInt(f.id.slice(1)); if (n > floorCounter) floorCounter = n;
-      (f.placements || []).forEach(p => { if (!p.id) p.id = 'p' + (++placementCounter); });
+      (f.placements || []).forEach(p => { if (!p.id) p.id = 'p' + (++placementCounter); ensureMandatoryAccessories(p); });
       (f.zones || []).forEach(z => { const zn = parseInt((z.id || 'z0').slice(1)); if (zn > zoneCounter) zoneCounter = zn; });
       return f;
     });
@@ -2679,7 +2707,9 @@
         if (!pc.inBounds) return;
         pushHistory();
         const floor = currentFloor();
-        floor.placements.push({ id: 'p' + (++placementCounter), code: armedCode, qty: 1, x: pc.x, y: pc.y });
+        const newPlacement = { id: 'p' + (++placementCounter), code: armedCode, qty: 1, x: pc.x, y: pc.y };
+        ensureMandatoryAccessories(newPlacement);
+        floor.placements.push(newPlacement);
         renderMarkers(); renderFloorStats(); scheduleDraftSave();
       }
     });
