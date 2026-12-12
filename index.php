@@ -192,6 +192,22 @@
   .dp-accessory-row .qtystepper span{width:28px;font-size:12.5px}
   .dp-accessory-row .removeAcc{border:none;background:none;color:var(--ink-2);width:24px;height:24px;border-radius:999px}
   .dp-accessory-row .removeAcc:hover{background:#fee2e2;color:var(--danger)}
+
+  /* Hover preview: a larger image + extra details shown while the pointer is over an accessory
+     row. Always present in the DOM (see index.php), hidden via opacity/transform only — never
+     display:none — so position can be measured before the fade-in starts, and the fade-out on
+     mouseleave (see hideAccHoverPreview() in app.js) stays smooth. */
+  .acc-hover-preview{position:fixed;z-index:150;width:230px;background:#fff;border:1px solid var(--border);
+    border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.25);padding:12px;
+    opacity:0;transform:translateY(6px) scale(.96);pointer-events:none;
+    transition:opacity .18s ease,transform .18s ease}
+  .acc-hover-preview.show{opacity:1;transform:translateY(0) scale(1)}
+  .acc-hover-preview .ahp-img{width:100%;height:150px;object-fit:contain;border-radius:8px;background:#f8fafc;margin-bottom:8px;display:block}
+  .acc-hover-preview .noimg.ahp-img{display:flex;align-items:center;justify-content:center;color:#cbd5e1;font-size:30px}
+  .acc-hover-preview .ahp-name{font-weight:700;font-size:13.5px;line-height:1.3;margin-bottom:2px}
+  .acc-hover-preview .ahp-code{font-size:11px;color:var(--ink-2);margin-bottom:6px}
+  .acc-hover-preview .ahp-price{font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px}
+  .acc-hover-preview .ahp-desc{font-size:11.5px;color:var(--ink-2);line-height:1.5;max-height:110px;overflow:hidden}
   .legend-acc-badge{color:var(--warn);font-weight:600;font-size:11.5px;margin-inline-start:6px;white-space:nowrap}
   .fixedrow-price{font-size:12.5px;color:var(--ink-2);margin-top:3px;display:flex;align-items:center;gap:5px}
   .legend-fixed-row{background:#fffbeb;cursor:default}
@@ -570,6 +586,11 @@
     </div>
   </div>
 </div>
+<!-- Floating larger-image + details preview shown on hover over an accessory row in the device
+     popup (see showAccHoverPreview()/hideAccHoverPreview() in app.js). Always in the DOM, hidden
+     via opacity/transform so the fade-in/out transition and position measurement both work
+     smoothly — never toggled with display:none. -->
+<div id="accHoverPreview" class="acc-hover-preview"></div>
 
 <!-- Previous Files dropdown (server-saved projects) — a non-blocking panel
      docked to the bottom-left corner, not a full-screen modal, so it never

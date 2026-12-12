@@ -1643,10 +1643,42 @@
         renderAccessoriesList(placement);
         scheduleDraftSave(); refreshLegendIfOpen();
       };
+      row.addEventListener('mouseenter', () => showAccHoverPreview(row, c));
+      row.addEventListener('mouseleave', hideAccHoverPreview);
       list.appendChild(row);
     });
   }
-  function closePopup() { $('#popupOverlay').classList.add('hidden'); selectedMarkerId = null; }
+  // Floating larger-image + details preview for an accessory row (see index.php for the always-
+  // present #accHoverPreview element and its CSS transition). Position is computed fresh each time
+  // — to the right of the device popup, flipped to the left when there's no room — then the fade-in
+  // is triggered on the next frame so the just-written position/content are already in the layout.
+  function showAccHoverPreview(anchorEl, c) {
+    const prev = $('#accHoverPreview');
+    if (!prev) return;
+    const desc = c.description_ar || c.description_en || '';
+    prev.innerHTML = `${imgTag(c.image, 'ahp-img')}
+      <div class="ahp-name">${escapeHtml(c.name || c.code)}</div>
+      <div class="ahp-code">${escapeHtml(c.code)}</div>
+      ${c.price != null ? `<div class="ahp-price">${money(c.price)}</div>` : ''}
+      ${desc ? `<div class="ahp-desc">${escapeHtml(desc)}</div>` : ''}`;
+    const popupRect = ($('#devicePopup') || anchorEl).getBoundingClientRect();
+    const w = prev.offsetWidth || 230, h = prev.offsetHeight || 260;
+    let left = popupRect.right + 14;
+    if (left + w > window.innerWidth - 8) left = popupRect.left - w - 14;
+    if (left < 8) left = 8;
+    const rowRect = anchorEl.getBoundingClientRect();
+    let top = rowRect.top;
+    if (top + h > window.innerHeight - 8) top = window.innerHeight - h - 8;
+    if (top < 8) top = 8;
+    prev.style.left = left + 'px';
+    prev.style.top = top + 'px';
+    requestAnimationFrame(() => prev.classList.add('show'));
+  }
+  function hideAccHoverPreview() {
+    const prev = $('#accHoverPreview');
+    if (prev) prev.classList.remove('show');
+  }
+  function closePopup() { $('#popupOverlay').classList.add('hidden'); selectedMarkerId = null; hideAccHoverPreview(); }
 
   // ---------- legend ----------
   // code -> qty, folding in every attached accessory's own code — so a PDU attached to 3
