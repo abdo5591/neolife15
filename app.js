@@ -2202,7 +2202,7 @@
     wrap.innerHTML = `<div class="sub" style="margin:12px 0 6px">منظومات مُدمجة بالكامل (الكابينة + ملحقاتها) ضمن بند "${CAMERA_ACCESSORIES_DAFTRA_CODE}" في آخر الكوتيشن — انسخ كل ملخص على حدة عند الحاجة</div>` +
       notes.map((n, i) => `
         <div class="csv-bundle-note" data-i="${i}">
-          <div class="csv-bundle-note-head"><b>${escapeHtml(n.name)}</b> <span style="color:var(--ink-2)">(${escapeHtml(n.code)})</span></div>
+          <div class="csv-bundle-note-head"><b>${escapeHtml(n.name)}</b></div>
           <div class="csv-bundle-note-text">${escapeHtml(n.text)}</div>
           <button type="button" class="btn ghost btn-copy-bundle-note" data-i="${i}"><i class="fa-regular fa-copy"></i> نسخ</button>
         </div>`).join('');
