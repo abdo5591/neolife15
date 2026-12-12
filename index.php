@@ -208,6 +208,10 @@
   .acc-hover-preview .ahp-code{font-size:11px;color:var(--ink-2);margin-bottom:6px}
   .acc-hover-preview .ahp-price{font-weight:700;color:var(--accent);font-size:13px;margin-bottom:6px}
   .acc-hover-preview .ahp-desc{font-size:11.5px;color:var(--ink-2);line-height:1.5;max-height:110px;overflow:hidden}
+  .acc-hover-preview .ahp-divider{height:1px;background:var(--border);margin:8px 0}
+  .acc-hover-preview .ahp-section-title{font-size:11px;font-weight:700;color:var(--ink-2);margin-bottom:5px}
+  .acc-hover-preview .ahp-line{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--ink);padding:2px 0}
+  .acc-hover-preview .ahp-total{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:var(--accent);border-top:1px solid var(--border);margin-top:6px;padding-top:6px}
   .legend-acc-badge{color:var(--warn);font-weight:600;font-size:11.5px;margin-inline-start:6px;white-space:nowrap}
   .fixedrow-price{font-size:12.5px;color:var(--ink-2);margin-top:3px;display:flex;align-items:center;gap:5px}
   .legend-fixed-row{background:#fffbeb;cursor:default}

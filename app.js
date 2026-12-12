@@ -1561,6 +1561,29 @@
     $('#popupOverlay').classList.remove('hidden');
     renderAccessoriesList(placement);
 
+    // Hovering the device's own image/header shows the same floating preview, but — when this
+    // placement has accessories attached — with a full price breakdown (each accessory's own price
+    // plus a grand total: this device's own catalog price times its placed quantity, plus every
+    // accessory's price times its own quantity) instead of just this device's own details.
+    const headEl = document.querySelector('#devicePopup .dp-head');
+    if (headEl) {
+      headEl.onmouseenter = () => {
+        const accs = placement.accessories || [];
+        let breakdown = null;
+        if (accs.length) {
+          const items = accs.map(a => {
+            const ac = catalogByCode[a.code] || { name: a.code, price: 0 };
+            return { name: ac.name, qty: a.qty, price: parseFloat(ac.price) || 0 };
+          });
+          const ownTotal = (parseFloat(c.price) || 0) * placement.qty;
+          const accTotal = items.reduce((s, it) => s + it.price * it.qty, 0);
+          breakdown = { items, total: ownTotal + accTotal };
+        }
+        showAccHoverPreview(headEl, c, breakdown);
+      };
+      headEl.onmouseleave = hideAccHoverPreview;
+    }
+
     $('#qtyMinus').onclick = () => { if (placement.qty > 1) pushHistory(); placement.qty = Math.max(1, placement.qty - 1); $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
     $('#qtyPlus').onclick = () => { pushHistory(); placement.qty += 1; $('#qtyVal').textContent = placement.qty; renderMarkers(); renderFloorStats(); scheduleDraftSave(); refreshLegendIfOpen(); };
     $('#btnDelete').onclick = () => {
@@ -1648,23 +1671,32 @@
       list.appendChild(row);
     });
   }
-  // Floating larger-image + details preview for an accessory row (see index.php for the always-
-  // present #accHoverPreview element and its CSS transition). Position is computed fresh each time
-  // — to the right of the device popup, flipped to the left when there's no room — then the fade-in
-  // is triggered on the next frame so the just-written position/content are already in the layout.
-  function showAccHoverPreview(anchorEl, c) {
+  // Floating larger-image + details preview, for an accessory row or for the popup's own device
+  // header (see index.php for the always-present #accHoverPreview element and its CSS transition).
+  // Always anchored to the LEFT of the popup, beside its own thumbnails, never flipped to the right.
+  // When `breakdown` is given (device header hover, when that placement has accessories attached)
+  // the card also lists each accessory's own price and a grand total — the same total that lands in
+  // the 000031 line for a bundle/enclosure device, or just the accessories' own sum otherwise —
+  // instead of only the hovered item's own name/code/price/description.
+  function showAccHoverPreview(anchorEl, c, breakdown) {
     const prev = $('#accHoverPreview');
     if (!prev) return;
     const desc = c.description_ar || c.description_en || '';
-    prev.innerHTML = `${imgTag(c.image, 'ahp-img')}
+    let html = `${imgTag(c.image, 'ahp-img')}
       <div class="ahp-name">${escapeHtml(c.name || c.code)}</div>
       <div class="ahp-code">${escapeHtml(c.code)}</div>
-      ${c.price != null ? `<div class="ahp-price">${money(c.price)}</div>` : ''}
-      ${desc ? `<div class="ahp-desc">${escapeHtml(desc)}</div>` : ''}`;
+      ${c.price != null ? `<div class="ahp-price">${money(c.price)}</div>` : ''}`;
+    if (breakdown && breakdown.items.length) {
+      html += `<div class="ahp-divider"></div><div class="ahp-section-title">الملحقات المرفقة</div>` +
+        breakdown.items.map(it => `<div class="ahp-line"><span>${escapeHtml(it.name)} x${it.qty}</span><span>${money(it.price * it.qty)}</span></div>`).join('') +
+        `<div class="ahp-total"><span>الإجمالي</span><span>${money(breakdown.total)}</span></div>`;
+    } else if (desc) {
+      html += `<div class="ahp-desc">${escapeHtml(desc)}</div>`;
+    }
+    prev.innerHTML = html;
     const popupRect = ($('#devicePopup') || anchorEl).getBoundingClientRect();
     const w = prev.offsetWidth || 230, h = prev.offsetHeight || 260;
-    let left = popupRect.right + 14;
-    if (left + w > window.innerWidth - 8) left = popupRect.left - w - 14;
+    let left = popupRect.left - w - 14;
     if (left < 8) left = 8;
     const rowRect = anchorEl.getBoundingClientRect();
     let top = rowRect.top;
