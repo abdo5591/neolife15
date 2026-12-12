@@ -1656,22 +1656,30 @@
   const CAMERA_ACCESSORIES_DAFTRA_CODE = '000031';
 
   // ---------- bundle (rack/cabinet) vs. normal accessories ----------
-  // A placed device whose OWN catalog code is itself one of the picker's "ACCESSORIES" codes
-  // (accessorySystemCodes(), same pool the "+ Add Accessories" popup lists) is an enclosure/bundle
-  // device (a rack cabinet, etc.) — a catalog item that's primarily meant to be attached as an
-  // accessory to something else, even when it's placed here as its own top-level device. Its own
-  // attached accessories (switches, shelves, PDUs, cable managers...) are never priced/itemized as
-  // their own quotation lines, and never folded into its own row's price either: their real catalog
-  // prices are summed, across every such device in the whole project, into the single
+  // A placed device is an enclosure/bundle device (a rack or cabinet, e.g. "CABINET 6U",
+  // "9U-600X450", "4U ... Wall Mount Rack") only when its OWN catalog name matches the rack/cabinet
+  // pattern below. NOTE: being listed in the "+ Add Accessories" picker's own codes
+  // (accessorySystemCodes()) is NOT this signal — that pool also holds speakers, Wi-Fi access
+  // points, intercoms and their own accessories, which must stay "normal" devices (reported after a
+  // first attempt used that pool and wrongly swept those in too). Only a real rack/cabinet
+  // enclosure's accessories (switches, shelves, PDUs, cable managers...) are never priced/itemized
+  // as their own quotation lines, and never folded into its own row's price either: their real
+  // catalog prices are summed, across every such device in the whole project, into the single
   // CAMERA_ACCESSORIES_DAFTRA_CODE line described above, and a copy-paste-ready summary of their
   // names (grouped per device, for readability) is offered separately in the export modal — never
   // spliced into the pasteable CSV rows themselves (see openCsv()/renderCsvBundleNotes()).
-  // A device NOT in that list (a camera, speaker, door phone, access point...) is a "normal"
-  // device — its own accessories stay individual, real, itemized quotation lines; this file only
-  // changes WHERE those lines sit (grouped directly under their own parent device, instead of
-  // wherever systemOrderKey would otherwise scatter them).
+  // Every other device (a camera, speaker, Wi-Fi access point, intercom, door phone...) is a
+  // "normal" device — its own accessories stay individual, real, itemized quotation lines; this
+  // file only changes WHERE those lines sit (grouped directly under their own parent device,
+  // instead of wherever systemOrderKey would otherwise scatter them).
+  const BUNDLE_ENCLOSURE_NAME_RE = /\bcabinet\b|\b\d+u\b/i;
   function bundleAccessoryCodeSet() {
-    return new Set(accessorySystemCodes() || []);
+    const set = new Set();
+    Object.keys(catalogByCode).forEach(code => {
+      const name = (catalogByCode[code] && catalogByCode[code].name) || '';
+      if (BUNDLE_ENCLOSURE_NAME_RE.test(name)) set.add(code);
+    });
+    return set;
   }
   // Finds a top-level system group by its Arabic label (live systemsData, not the committed
   // baseline file — Customize-screen edits only exist in the live config fetched at runtime).
