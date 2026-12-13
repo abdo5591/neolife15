@@ -2490,15 +2490,16 @@
         const parts = [`${cat ? cat.name : code} x${g.qty}`].concat(g.bundleAccItems.map(a => `${a.name} x${a.qty}`));
         bundleNotes.push({ code, qty: g.qty, name: (cat ? cat.name : code), text: parts.join(', ') });
       } else {
-        rows.push({ code, qty: g.qty, price: '' });
+        rows.push({ code, qty: g.qty, price: '', kind: 'device' });
       }
       Object.keys(g.normalAcc).sort(sortByOrder).forEach(accCode => {
-        rows.push({ code: accCode, qty: g.normalAcc[accCode], price: '' });
+        rows.push({ code: accCode, qty: g.normalAcc[accCode], price: '', kind: 'acc' });
       });
       lastGi = gi;
     });
     if (hasLighting && !lightingDone) rows.push(commissioningRow(commissioningPrices.lighting));
     if (hasSecurity && !securityDone) rows.push(commissioningRow(commissioningPrices.security));
+    mergeDuplicateRows(rows);
     // The lumped enclosure line closes the camera system: it goes under the LAST line that
     // belongs to that system — a camera, a camera's accessory, a cam box placed on its own, the
     // NVR, its hard disk — so that the only thing beneath it is the next system (intercom, ...)
@@ -2516,6 +2517,29 @@
     rows.bundleNotes = bundleNotes;
     rows.bundleLineUnderCameras = bundleLineUnderCameras;
     return rows;
+  }
+  // One product = one line. The same code can come out several times — e.g. a CAM BOX under each
+  // camera model that carries one, plus one placed on its own — so all its lines are folded into
+  // a single line with the quantities added up. Where it lands: if the product is also placed as
+  // a device in its own right, at that device's line (the first one); if it only ever appears as
+  // an accessory, at its LAST accessory line — i.e. below every device that carries it, still
+  // inside that system. The fixed service lines (COMMISSIONING per system) are never merged.
+  function mergeDuplicateRows(rows) {
+    const byCode = {};
+    rows.forEach((r, i) => {
+      if (r.code === COMMISSIONING_DAFTRA_CODE || !r.kind) return;
+      (byCode[r.code] = byCode[r.code] || []).push(i);
+    });
+    const drop = new Set();
+    Object.keys(byCode).forEach(code => {
+      const idx = byCode[code];
+      if (idx.length < 2) return;
+      const deviceIdx = idx.find(i => rows[i].kind === 'device');
+      const keep = deviceIdx !== undefined ? deviceIdx : idx[idx.length - 1];
+      rows[keep].qty = idx.reduce((sum, i) => sum + (Number(rows[i].qty) || 0), 0);
+      idx.forEach(i => { if (i !== keep) drop.add(i); });
+    });
+    for (let i = rows.length - 1; i >= 0; i--) if (drop.has(i)) rows.splice(i, 1);
   }
   function csvText() {
     return quotationRows().map(r => `${r.code}\t${r.qty}\t${r.price}`).join('\n');
