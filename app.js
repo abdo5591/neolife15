@@ -2257,11 +2257,14 @@
   // spliced into these rows) copy-paste note per bundle device — enclosure name included, so the
   // full assembly is described — is returned via the result's `.bundleNotes`, for the export modal
   // to offer on its own.
-  // A "camera" line, for positioning CAMERA_ACCESSORIES_DAFTRA_CODE directly beneath the cameras:
-  // any code that sits in a Customize system whose label mentions "camera" (Outdoor Camera 4MP,
-  // Indoor Camera 4MP, OUTDOOR CAMERA, ...), or — for a camera not filed under any such system —
-  // whose own catalog name says camera.
+  // A "camera system" line, for positioning CAMERA_ACCESSORIES_DAFTRA_CODE as the very last line
+  // of the camera system: any code that sits in a Customize system whose label mentions "camera"
+  // (Outdoor Camera 4MP, Indoor Camera 4MP, OUTDOOR CAMERA, ...), plus everything that belongs
+  // to the camera system by its own catalog name wherever it is filed or however it got onto the
+  // plan — the cameras themselves, the cam box (also when it was placed on its own rather than
+  // as a camera's accessory), camera stands/connectors, the NVR/DVR and its hard disk.
   const CAMERA_LABEL_RE = /camera|كامير/i;
+  const CAMERA_SYSTEM_NAME_RE = /\bcam(era)?s?\b|كامير|\b[nd]vr\b|hard\s*disk|\bhdd\b/i;
   function cameraCodeSet() {
     const set = new Set();
     for (const g of ((systemsData && systemsData.groups) || [])) {
@@ -2271,10 +2274,10 @@
     }
     return set;
   }
-  function isCameraCode(code, camSet) {
-    if (camSet.has(code)) return true;
+  function isCameraSystemCode(code, camSet) {
+    if (camSet.has(code) || code === OUTDOOR_CAMERA_MANDATORY_ACCESSORY_CODE) return true;
     const c = catalogByCode[code];
-    return !!(c && /\bcamera\b|كامير/i.test(c.name || ''));
+    return !!(c && CAMERA_SYSTEM_NAME_RE.test(c.name || ''));
   }
   function quotationRows() {
     const parents = groupPlacementsByParent();
@@ -2295,7 +2298,6 @@
     const bundleNotes = [];
     let bundleAccessoriesTotal = 0;
     let lightingDone = false, securityDone = false, lastGi = null;
-    let afterCamerasIdx = -1; // rows index right after the last camera line (and its own accessories)
     codes.forEach(code => {
       const gi = systemOrderKey(code)[0];
       if (hasLighting && !lightingDone && lastGi === lightingGi && gi !== lightingGi) {
@@ -2319,14 +2321,17 @@
       Object.keys(g.normalAcc).sort(sortByOrder).forEach(accCode => {
         rows.push({ code: accCode, qty: g.normalAcc[accCode], price: '' });
       });
-      if (!bundleSet.has(code) && isCameraCode(code, camSet)) afterCamerasIdx = rows.length;
       lastGi = gi;
     });
     if (hasLighting && !lightingDone) rows.push(commissioningRow(commissioningPrices.lighting));
     if (hasSecurity && !securityDone) rows.push(commissioningRow(commissioningPrices.security));
-    // The lumped enclosure line belongs with the camera system: directly under the last camera
-    // line (so before the security COMMISSIONING line too). Only a project with no cameras at
-    // all keeps it at the end, just above the shop-drawings line.
+    // The lumped enclosure line closes the camera system: it goes under the LAST line that
+    // belongs to that system — a camera, a camera's accessory, a cam box placed on its own, the
+    // NVR, its hard disk — so that the only thing beneath it is the next system (intercom, ...)
+    // or the security COMMISSIONING line. Only a project with no camera-system lines at all
+    // keeps it at the end, just above the shop-drawings line.
+    let afterCamerasIdx = -1;
+    rows.forEach((r, i) => { if (isCameraSystemCode(r.code, camSet)) afterCamerasIdx = i + 1; });
     let bundleLineUnderCameras = false;
     if (bundleAccessoriesTotal > 0) {
       const line = { code: CAMERA_ACCESSORIES_DAFTRA_CODE, qty: 1, price: String(Math.round(bundleAccessoriesTotal * 100) / 100) };
