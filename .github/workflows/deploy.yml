@@ -55,6 +55,7 @@ jobs:
             --exclude='.git/' \
             --exclude='.git*' \
             --exclude='.github/' \
+            --exclude='tools/' \
             ./ u361675484@72.60.105.78:/home/u361675484/domains/abdo1.com/public_html/neolife/
 
       - name: Remove stale index.html (renamed to index.php)
