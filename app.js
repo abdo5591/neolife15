@@ -1088,16 +1088,52 @@
     scheduleDraftSave();
   }
 
+  // Floor tabs. A click anywhere on a tab opens that floor. The name is NOT editable by a plain
+  // click (that used to swallow the click meant for switching floors): rename by double-clicking
+  // the name or with the small pencil. Tabs can be dragged left/right to change the floors'
+  // order — the order is the project's, so it carries into the legend, the proposal and prints.
+  let floorDragId = null;
+  function startRenameFloorTab(tab, f) {
+    const name = tab.querySelector('.tabname');
+    if (name.isContentEditable) return;
+    tab.draggable = false;
+    name.contentEditable = 'true';
+    name.focus();
+    const range = document.createRange(); range.selectNodeContents(name);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    const finish = (save) => {
+      name.removeEventListener('blur', onBlur);
+      name.removeEventListener('keydown', onKey);
+      name.contentEditable = 'false';
+      tab.draggable = true;
+      const v = name.textContent.trim();
+      if (save && v && v !== f.name) { f.name = v; scheduleDraftSave(); refreshLegendIfOpen(); }
+      name.textContent = f.name;
+    };
+    const onBlur = () => finish(true);
+    const onKey = (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); name.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); name.textContent = f.name; name.blur(); }
+      e.stopPropagation();
+    };
+    name.addEventListener('blur', onBlur);
+    name.addEventListener('keydown', onKey);
+  }
   function renderFloorTabs() {
     const bar = $('#floorbar');
     bar.querySelectorAll('.floortab').forEach(e => e.remove());
     const addBtn = $('#addFloorTab');
     floors.forEach(f => {
       const tab = el('div', 'floortab' + (f.id === currentFloorId ? ' active' : ''));
-      tab.innerHTML = `<span class="tabname" contenteditable="true" spellcheck="false">${escapeHtml(f.name)}</span><span class="closeTab"><i class="fa-solid fa-xmark"></i></span>`;
-      tab.querySelector('.tabname').addEventListener('click', (e) => e.stopPropagation());
-      tab.querySelector('.tabname').addEventListener('blur', (e) => { f.name = e.target.textContent.trim() || f.name; scheduleDraftSave(); });
-      tab.querySelector('.tabname').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+      tab.draggable = true;
+      tab.dataset.floorId = f.id;
+      tab.title = 'اضغط للفتح · اضغط مرتين على الاسم لتعديله · اسحب لتغيير الترتيب';
+      tab.innerHTML = `<span class="tabname" spellcheck="false">${escapeHtml(f.name)}</span>` +
+        `<span class="renameTab" title="تعديل الاسم"><i class="fa-solid fa-pen"></i></span>` +
+        `<span class="closeTab" title="حذف الطابق"><i class="fa-solid fa-xmark"></i></span>`;
+      tab.querySelector('.tabname').addEventListener('dblclick', (e) => { e.stopPropagation(); startRenameFloorTab(tab, f); });
+      tab.querySelector('.tabname').addEventListener('click', (e) => { if (e.currentTarget.isContentEditable) e.stopPropagation(); });
+      tab.querySelector('.renameTab').addEventListener('click', (e) => { e.stopPropagation(); startRenameFloorTab(tab, f); });
       tab.querySelector('.closeTab').addEventListener('click', (e) => {
         e.stopPropagation();
         if (!confirm(`Remove floor "${f.name}" and all its placed devices?`)) return;
@@ -1110,7 +1146,47 @@
         renderFloorTabs();
         scheduleDraftSave();
       });
-      tab.addEventListener('click', () => switchFloor(f.id));
+      tab.addEventListener('click', () => { if (f.id !== currentFloorId) switchFloor(f.id); });
+
+      // ---- drag to reorder ----
+      tab.addEventListener('dragstart', (e) => {
+        floorDragId = f.id;
+        tab.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', f.id); } catch (_) {}
+      });
+      tab.addEventListener('dragend', () => {
+        floorDragId = null;
+        bar.querySelectorAll('.floortab').forEach(t => t.classList.remove('dragging', 'drop-before', 'drop-after'));
+      });
+      tab.addEventListener('dragover', (e) => {
+        if (!floorDragId || floorDragId === f.id) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const r = tab.getBoundingClientRect();
+        const after = e.clientX > r.left + r.width / 2;
+        bar.querySelectorAll('.floortab').forEach(t => { if (t !== tab) t.classList.remove('drop-before', 'drop-after'); });
+        tab.classList.toggle('drop-after', after);
+        tab.classList.toggle('drop-before', !after);
+      });
+      tab.addEventListener('dragleave', () => tab.classList.remove('drop-before', 'drop-after'));
+      tab.addEventListener('drop', (e) => {
+        if (!floorDragId || floorDragId === f.id) return;
+        e.preventDefault();
+        const r = tab.getBoundingClientRect();
+        const after = e.clientX > r.left + r.width / 2;
+        const moving = floors.find(x => x.id === floorDragId);
+        if (!moving) return;
+        const rest = floors.filter(x => x.id !== floorDragId);
+        let idx = rest.findIndex(x => x.id === f.id);
+        if (after) idx += 1;
+        rest.splice(idx, 0, moving);
+        floors = rest;
+        floorDragId = null;
+        renderFloorTabs();
+        refreshLegendIfOpen();
+        scheduleDraftSave();
+      });
       bar.insertBefore(tab, addBtn);
     });
   }
@@ -1244,7 +1320,7 @@
   // table in sync immediately instead of only updating the next time someone clicks into it.
   function refreshLegendIfOpen() {
     const panel = $('#legendPanel');
-    if (panel && !panel.classList.contains('legend-peek-hidden')) renderLegendBody();
+    if (panel && !panel.classList.contains('legend-peek-hidden')) { renderLegendTabs(); renderLegendBody(); }
   }
 
   // ---------- marker hover tooltip (shows device specs without clicking) ----------

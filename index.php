@@ -38,7 +38,16 @@
   #floorbar{display:flex;align-items:center;gap:4px;padding:8px 16px;background:#1e293b;flex:0 0 auto;overflow-x:auto}
   .floortab{display:flex;align-items:center;gap:8px;background:#334155;color:#cbd5e1;border-radius:8px 8px 0 0;padding:8px 14px;white-space:nowrap;border:1px solid transparent}
   .floortab.active{background:var(--panel-2);color:var(--ink);font-weight:600}
+  .floortab{cursor:pointer;user-select:none;position:relative}
   .floortab .tabname{outline:none}
+  .floortab .tabname[contenteditable="true"]{cursor:text;user-select:text;background:rgba(255,255,255,.12);border-radius:4px;padding:0 4px;margin:0 -4px;box-shadow:0 0 0 1px var(--accent)}
+  .floortab.active .tabname[contenteditable="true"]{background:#fff}
+  .floortab .renameTab{opacity:0;font-size:11px;padding:2px;transition:opacity .12s}
+  .floortab:hover .renameTab{opacity:.55}
+  .floortab .renameTab:hover{opacity:1;color:var(--accent)}
+  .floortab.dragging{opacity:.45}
+  .floortab.drop-before{box-shadow:inset 3px 0 0 var(--accent)}
+  .floortab.drop-after{box-shadow:inset -3px 0 0 var(--accent)}
   .floortab .closeTab{opacity:.6;font-size:12px;padding:2px}
   .floortab .closeTab:hover{opacity:1;color:var(--danger)}
   #addFloorTab{color:#cbd5e1;background:transparent;border:1px dashed #475569;border-radius:8px;padding:7px 12px}
