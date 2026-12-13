@@ -2,7 +2,7 @@ name: Server DB export (encrypted, for migration)
 
 # Manual: takes a consistent copy of the live SQLite database (VACUUM INTO, so it is safe while
 # the site is in use), and returns it ONLY in encrypted form: AES-256 with a random key, that key
-# sealed with the RSA public key passed in. The artifact is useless without the matching private
+# sealed with the RSA public key passed in. The files are useless without the matching private
 # key, which never enters GitHub. Nothing is left behind on the server.
 on:
   workflow_dispatch:
@@ -10,6 +10,9 @@ on:
       public_key_b64:
         description: "base64 of the recipient's RSA public key (PEM)"
         required: true
+
+permissions:
+  contents: write
 
 jobs:
   export:
@@ -40,14 +43,19 @@ jobs:
             rm -rf "$t"
           ' > db.sqlite.gz
           openssl rand -out key.bin 32
-          openssl enc -aes-256-cbc -pbkdf2 -salt -in db.sqlite.gz -out out/db.sqlite.gz.enc -pass file:key.bin 2>/dev/null || { mkdir -p out; openssl enc -aes-256-cbc -pbkdf2 -salt -in db.sqlite.gz -out out/db.sqlite.gz.enc -pass file:key.bin; }
+          mkdir -p out
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in db.sqlite.gz -out out/db.sqlite.gz.enc -pass file:key.bin
           openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in key.bin -out out/key.bin.enc
           sha256sum db.sqlite.gz | cut -d" " -f1 > out/db.sqlite.gz.sha256
           ls -l db.sqlite.gz out
           rm -f db.sqlite.gz key.bin
-      - name: Upload (encrypted only)
-        uses: actions/upload-artifact@v4
-        with:
-          name: neolife-db-encrypted
-          path: out/
-          retention-days: 1
+      - name: Hand over (encrypted only) on a temporary branch
+        # A short-lived branch holding only the encrypted files; the recipient fetches it with
+        # git and deletes it right away.
+        run: |
+          set -euo pipefail
+          cd out
+          git init -q -b db-transfer
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "encrypted db transfer"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" db-transfer
