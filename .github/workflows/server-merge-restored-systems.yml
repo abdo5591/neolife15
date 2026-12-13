@@ -1,0 +1,32 @@
+name: Server repair - merge restored systems config
+
+# Manual, one-off: after data/neolife.sqlite was restored from a Hostinger backup, put today's
+# snapshot back with only the systems config taken from the restored file.
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: "snapshot file name in data/ (neolife.sqlite.snapshot-...)"
+        required: true
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Trust Hostinger host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p 65002 72.60.105.78 >> ~/.ssh/known_hosts
+      - name: Merge
+        env:
+          SNAP: ${{ github.event.inputs.snapshot }}
+        run: |
+          case "$SNAP" in neolife.sqlite.snapshot-[0-9TZ]*) ;; *) echo "bad snapshot name"; exit 1;; esac
+          ssh -p 65002 -o StrictHostKeyChecking=yes u361675484@72.60.105.78 \
+            "php -- /home/u361675484/domains/abdo1.com/public_html/neolife '$SNAP'" < tools/merge_restored_systems.php
