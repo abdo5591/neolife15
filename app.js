@@ -2209,23 +2209,65 @@
   // Clicking a legend row jumps the live canvas to that floor (if needed), centers the view on
   // that device's placement(s), and pulses a highlight on every matching marker — "which one(s) is
   // this row talking about, and where are they".
+  // Smoothly moves the view to (zoom, panX, panY) — interpolated in a way that keeps the motion
+  // straight on screen even while the zoom changes.
+  let viewAnim = null;
+  function animateView(z1, x1, y1, ms = 420) {
+    if (viewAnim) cancelAnimationFrame(viewAnim);
+    const z0 = zoom, x0 = panX, y0 = panY, t0 = performance.now();
+    return new Promise(resolve => {
+      const step = (now) => {
+        const t = Math.min((now - t0) / ms, 1);
+        const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // ease in-out
+        zoom = z0 * Math.pow(z1 / z0, e);
+        // keep the page point under the screen centre moving linearly
+        const f = (zoom - z0) / ((z1 - z0) || 1);
+        panX = (z1 === z0) ? x0 + (x1 - x0) * e : x0 + (x1 - x0) * f;
+        panY = (z1 === z0) ? y0 + (y1 - y0) * e : y0 + (y1 - y0) * f;
+        applyTransform();
+        scheduleMarkerScaleUpdate();
+        if (t < 1) viewAnim = requestAnimationFrame(step);
+        else { viewAnim = null; zoom = z1; panX = x1; panY = y1; applyTransform(); updateMarkerScale(); resolve(); }
+      };
+      viewAnim = requestAnimationFrame(step);
+    });
+  }
   async function highlightLegendRow(floorId, code, zoneName) {
     const floor = floors.find(f => f.id === floorId);
     if (!floor) return;
     if (currentFloorId !== floorId) await switchFloor(floorId);
     const matches = floor.placements.filter(p => p.code === code && (zoneForPoint(floor, p.x, p.y)?.name || '') === (zoneName || ''));
     if (!matches.length) return;
-    const cx = matches.reduce((s, p) => s + p.x, 0) / matches.length;
-    const cy = matches.reduce((s, p) => s + p.y, 0) / matches.length;
+    // Zoom in on the matching marker(s) and centre them in the part of the plan the legend panel
+    // does NOT cover. The panel floats over the stage (docked left by default, but it can be
+    // dragged/resized anywhere), so the free area is worked out from where it actually is.
     const stage = $('#stage');
+    const sr = stage.getBoundingClientRect();
+    let free = { x: 0, y: 0, w: sr.width, h: sr.height };
     const panelEl = $('#legendPanel');
-    const panelH = panelEl.classList.contains('legend-peek-hidden') ? 0 : panelEl.getBoundingClientRect().height;
-    const visibleH = Math.max(stage.clientHeight - panelH, 80);
-    zoom = Math.max(zoom, 1.3);
-    panX = stage.clientWidth / 2 - cx * pageNaturalW * zoom;
-    panY = visibleH / 2 - cy * pageNaturalH * zoom;
-    applyTransform();
-    updateMarkerScale();
+    if (panelEl && !panelEl.classList.contains('hidden') && !panelEl.classList.contains('legend-peek-hidden')) {
+      const pr = panelEl.getBoundingClientRect();
+      const L = pr.left - sr.left, R = pr.right - sr.left, T = pr.top - sr.top, B = pr.bottom - sr.top;
+      const sides = [
+        { x: Math.max(R, 0), y: 0, w: sr.width - Math.max(R, 0), h: sr.height },   // right of the panel
+        { x: 0, y: 0, w: Math.min(L, sr.width), h: sr.height },                     // left of it
+        { x: 0, y: Math.max(B, 0), w: sr.width, h: sr.height - Math.max(B, 0) },    // below it
+        { x: 0, y: 0, w: sr.width, h: Math.min(T, sr.height) }                      // above it
+      ].filter(r => r.w > 120 && r.h > 120);
+      if (sides.length) free = sides.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+    }
+    const xs = matches.map(p => p.x * pageNaturalW), ys = matches.map(p => p.y * pageNaturalH);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const cxPx = (minX + maxX) / 2, cyPx = (minY + maxY) / 2;
+    // a single device (or a tight group) shows a close-up of about a sixth of the sheet around
+    // it; a spread-out group is fitted with a margin so every match stays on screen
+    const span = Math.max(maxX - minX, maxY - minY, Math.max(pageNaturalW, pageNaturalH) / 6);
+    const pad = 0.7; // use 70% of the free area
+    let targetZoom = Math.min((free.w * pad) / Math.max(maxX - minX, span), (free.h * pad) / Math.max(maxY - minY, span));
+    targetZoom = Math.min(Math.max(targetZoom, 0.05), 8);
+    const targetPanX = free.x + free.w / 2 - cxPx * targetZoom;
+    const targetPanY = free.y + free.h / 2 - cyPx * targetZoom;
+    await animateView(targetZoom, targetPanX, targetPanY);
     document.querySelectorAll('#markerSvg .marker.highlight').forEach(g => g.classList.remove('highlight', 'highlight-acc'));
     const ids = new Set(matches.map(p => p.id));
     // When this row's placements aren't all identical (some carry accessories, some don't —
