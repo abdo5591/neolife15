@@ -123,6 +123,7 @@
     }
     catalogByCode = {};
     catalog.forEach(c => catalogByCode[c.code] = c);
+    await loadPriceOverrides();
     await loadSystems();
     renderSidebar();
     bindUI();
@@ -152,14 +153,125 @@
     return `<div class="noimg ${cls||''}"><i class="fa-solid fa-image"></i></div>`;
   }
 
+  // ---------- manual price corrections (edit a product's price inside the tool) ----------
+  // catalog.json is a snapshot of Daftra's product list, so when a price changes in Daftra the
+  // tool keeps showing the old one until the catalog is refreshed. A user can correct a single
+  // product's price here; the correction is stored on the server (save_prices.php) as an override
+  // on top of the catalog and is applied for everyone on load — c.price becomes the corrected
+  // price everywhere (popup, totals, legend, proposal, quotation preview), c.catalogPrice keeps
+  // what catalog.json says, c.priceEdit says who changed it and when.
+  // An override only applies while catalog.json still shows the price it was correcting: once the
+  // catalog itself is refreshed from a new Daftra export, the fresh catalog price wins.
+  // This never changes anything in Daftra.
+  const samePrice = (a, b) => Math.abs((parseFloat(a) || 0) - (parseFloat(b) || 0)) < 0.0005;
+  function applyPriceOverride(code, o) {
+    const c = catalogByCode[code];
+    if (!c) return;
+    if (c.catalogPrice === undefined) c.catalogPrice = c.price;
+    if (o && samePrice(o.base_price, c.catalogPrice) && !samePrice(o.price, c.catalogPrice)) {
+      c.price = String(o.price);
+      c.priceEdit = { by: o.updated_by || '', at: o.updated_at || '' };
+    } else {
+      c.price = c.catalogPrice;
+      delete c.priceEdit;
+    }
+  }
+  async function loadPriceOverrides() {
+    try {
+      const res = await fetch('save_prices.php', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      Object.keys((data && data.overrides) || {}).forEach(code => applyPriceOverride(code, data.overrides[code]));
+    } catch (e) { /* no server-side store (e.g. the standalone copy): catalog prices as they are */ }
+  }
+  // The price as a small button: shows the price, marks a corrected one, opens the editor.
+  function priceButton(c, extraCls) {
+    const edited = !!c.priceEdit;
+    const title = edited
+      ? `عُدّل يدويًا${c.priceEdit.by ? ' بواسطة ' + c.priceEdit.by : ''} — سعر الكتالوج ${money(c.catalogPrice)} · اضغط للتعديل`
+      : 'اضغط لتعديل السعر';
+    return `<button type="button" class="price-edit-btn${edited ? ' edited' : ''} ${extraCls || ''}" data-price-code="${escapeHtml(c.code)}" title="${escapeHtml(title)}">${money(c.price)}<i class="fa-solid fa-pen"></i></button>`;
+  }
+  let priceEditCode = null;
+  function openPriceEditor(code) {
+    const c = catalogByCode[code];
+    if (!c) { toast('هذا المنتج غير موجود في الكتالوج'); return; }
+    priceEditCode = code;
+    const base = c.catalogPrice === undefined ? c.price : c.catalogPrice;
+    $('#peName').textContent = c.name;
+    $('#peCode').textContent = c.code;
+    $('#peCatalogPrice').textContent = money(base);
+    $('#peEditedNote').textContent = c.priceEdit
+      ? `السعر الحالي ${money(c.price)} — عُدّل يدويًا${c.priceEdit.by ? ' بواسطة ' + c.priceEdit.by : ''}${c.priceEdit.at ? ' بتاريخ ' + String(c.priceEdit.at).slice(0, 10) : ''}`
+      : '';
+    $('#peEditedNote').classList.toggle('hidden', !c.priceEdit);
+    $('#btnPriceRestore').classList.toggle('hidden', !c.priceEdit);
+    $('#peError').classList.add('hidden');
+    const input = $('#peInput');
+    input.value = Number(parseFloat(c.price) || 0).toFixed(3);
+    $('#priceEditOverlay').classList.remove('hidden');
+    setTimeout(() => { input.focus(); input.select(); }, 30);
+  }
+  function closePriceEditor() { $('#priceEditOverlay').classList.add('hidden'); priceEditCode = null; }
+  async function savePriceEdit(restore) {
+    const code = priceEditCode, c = catalogByCode[code];
+    if (!c) return;
+    const base = c.catalogPrice === undefined ? c.price : c.catalogPrice;
+    const showError = (t) => { $('#peError').textContent = t; $('#peError').classList.remove('hidden'); };
+    let payload;
+    if (restore) payload = { code, price: null };
+    else {
+      const raw = $('#peInput').value.trim().replace(',', '.');
+      const val = Number(raw);
+      if (raw === '' || !isFinite(val) || val < 0) { showError('أدخل سعرًا صحيحًا (رقم موجب)'); return; }
+      // typing the catalog's own price back is the same as removing the correction
+      payload = samePrice(val, base) ? { code, price: null } : { code, price: val, base_price: parseFloat(base) || 0 };
+    }
+    const btns = [$('#btnPriceSave'), $('#btnPriceRestore')];
+    btns.forEach(b => b.disabled = true);
+    try {
+      const res = await fetch('save_prices.php', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || !data.ok) { showError('تعذّر الحفظ — لم يتغيّر السعر. حاول مرة أخرى.'); return; }
+      applyPriceOverride(code, data.override);
+      closePriceEditor();
+      refreshAfterPriceChange(code);
+      toast(data.override ? `تم تعديل السعر إلى ${money(c.price)}` : 'رجع السعر إلى سعر الكتالوج');
+    } catch (e) {
+      showError('تعذّر الاتصال بالسيرفر — لم يتغيّر السعر.');
+    } finally {
+      btns.forEach(b => b.disabled = false);
+    }
+  }
+  // Every price button for this product that is on screen (catalog list, device popup, accessory
+  // rows) is swapped in place — the sidebar keeps its search / open groups / scroll position —
+  // and the things computed from prices (popup total, open legend, open Export) are redrawn.
+  function refreshAfterPriceChange(code) {
+    const c = catalogByCode[code];
+    if (c) {
+      document.querySelectorAll('.price-edit-btn').forEach(btn => {
+        if (btn.dataset.priceCode !== code) return;
+        btn.outerHTML = priceButton(c, btn.classList.contains('pprice') ? 'pprice' : '');
+      });
+    }
+    if (!$('#popupOverlay').classList.contains('hidden') && selectedMarkerId) {
+      floors.forEach(f => f.placements.forEach(p => { if (p.id === selectedMarkerId) updateAccessoriesTotal(p); }));
+    }
+    refreshLegendIfOpen();
+    if (!$('#csvOverlay').classList.contains('hidden')) openCsv();
+  }
+
   function buildCatItem(c, onPick) {
     const row = el('div', 'catItem');
     row.dataset.code = c.code;
     if (!onPick && armedCode === c.code) row.classList.add('selected');
     row.innerHTML = `${imgTag(c.image)}
       <div class="meta"><div class="pname">${escapeHtml(c.name)}</div><div class="pcode">${escapeHtml(c.code)}</div></div>
-      <div class="pprice">${money(c.price)}</div>`;
-    row.addEventListener('click', () => {
+      ${onPick ? `<div class="pprice">${money(c.price)}</div>` : priceButton(c, 'pprice')}`;
+    row.addEventListener('click', (e) => {
+      if (e.target.closest('.price-edit-btn')) return; // the price opens its editor (delegated), not the device
       if (onPick) onPick(c);
       else armDevice(c.code);
     });
@@ -1556,7 +1668,8 @@
     $('#dpImgWrap').innerHTML = imgTag(c.image);
     $('#dpName').textContent = c.name;
     $('#dpCode').textContent = c.code;
-    $('#dpPrice').textContent = money(c.price);
+    if (catalogByCode[c.code]) $('#dpPrice').innerHTML = priceButton(c);
+    else $('#dpPrice').textContent = money(c.price);
     $('#qtyVal').textContent = placement.qty;
     $('#popupMain').classList.remove('hidden');
     $('#popupReplace').classList.add('hidden');
@@ -1648,7 +1761,7 @@
       row.innerHTML = `${imgTag(c.image, 'accimg')}
         <div class="meta">
           <div class="pname">${escapeHtml(c.name)}</div>
-          <div class="pcode">${escapeHtml(c.code)} · <span class="pprice">${money(c.price)}</span></div>
+          <div class="pcode">${escapeHtml(c.code)} · ${catalogByCode[c.code] ? priceButton(c, 'pprice') : `<span class="pprice">${money(c.price)}</span>`}</div>
         </div>
         <div class="qtystepper">
           <button class="accMinus">−</button>
@@ -2923,6 +3036,24 @@
     $('#closeProposalModal').addEventListener('click', closeProposalModal);
     $('#proposalOverlay').addEventListener('click', (e) => { if (e.target.id === 'proposalOverlay') closeProposalModal(); });
     $('#btnProposalConfirm').addEventListener('click', confirmGenerateProposal);
+
+    // any price shown as a button (catalog list, device popup, accessory rows) opens the editor
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('.price-edit-btn');
+      if (!b) return;
+      e.preventDefault(); e.stopPropagation();
+      hideAccHoverPreview();
+      openPriceEditor(b.dataset.priceCode);
+    }, true);
+    $('#closePriceEdit').addEventListener('click', closePriceEditor);
+    $('#btnPriceCancel').addEventListener('click', closePriceEditor);
+    $('#btnPriceSave').addEventListener('click', () => savePriceEdit(false));
+    $('#btnPriceRestore').addEventListener('click', () => savePriceEdit(true));
+    $('#peInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); savePriceEdit(false); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closePriceEditor(); }
+    });
+    $('#priceEditOverlay').addEventListener('click', (e) => { if (e.target.id === 'priceEditOverlay') closePriceEditor(); });
 
     $('#btnExportCsv').addEventListener('click', openCsv);
     $('#closeCsv').addEventListener('click', () => $('#csvOverlay').classList.add('hidden'));

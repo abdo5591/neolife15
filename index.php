@@ -244,6 +244,27 @@
   .savestatus.error{color:var(--danger)}
   @keyframes spin{to{transform:rotate(360deg)}}
 
+  /* A price that can be edited: looks like the price it replaces, shows a pen on hover, and a
+     dot when it has been corrected by hand (see priceButton() in app.js) */
+  .price-edit-btn{border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;padding:2px 4px;margin:-2px -4px;border-radius:6px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+  .price-edit-btn i{font-size:.72em;opacity:0;transition:opacity .12s}
+  .price-edit-btn:hover{background:rgba(37,99,235,.1)}
+  .price-edit-btn:hover i,.price-edit-btn:focus-visible i{opacity:.75}
+  .price-edit-btn.edited::before{content:"";width:6px;height:6px;border-radius:50%;background:#f59e0b;flex:0 0 auto}
+  .catItem .price-edit-btn{font-size:12px;font-weight:700;color:var(--good)}
+  #priceEditOverlay .closeModal{right:auto;left:14px} /* RTL modal: keep the X off the title */
+  .pe-product{display:flex;flex-direction:column;gap:2px;margin:6px 0 12px}
+  .pe-product b{font-size:14px;line-height:1.35}
+  .pe-product span{font-size:11.5px;color:var(--ink-2);direction:ltr;text-align:right}
+  .pe-line{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+  .pe-line span:last-child{font-weight:700}
+  .pe-note{font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 10px;margin-top:8px;line-height:1.5}
+  .pe-label{display:block;font-size:12.5px;font-weight:600;margin:12px 0 5px}
+  #peInput{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:8px;font-size:16px;font-weight:700;direction:ltr;text-align:left;font-family:inherit}
+  #peInput:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .pe-error{color:var(--danger);font-size:12.5px;margin-top:6px}
+  .pe-hint{font-size:11.5px;color:var(--ink-2);margin:10px 0 14px;line-height:1.5}
+
   /* Export modal: CSV on one side, the Daftra quotation replica on the other */
   .csv-modal{width:1180px;max-width:96vw;height:92vh;max-height:92vh}
   .csv-layout{display:flex;gap:16px;flex:1;min-height:0}
@@ -680,6 +701,26 @@
 </div>
 
 <!-- Smart Home Proposal — client name modal -->
+<!-- Edit one product's price inside the tool (see "manual price corrections" in app.js) -->
+<div id="priceEditOverlay" class="overlay hidden" style="z-index:300">
+  <div class="popup bigmodal" style="width:400px;direction:rtl">
+    <button class="closeModal" id="closePriceEdit"><i class="fa-solid fa-xmark"></i></button>
+    <h2>تعديل سعر المنتج</h2>
+    <div class="pe-product"><b id="peName"></b><span id="peCode"></span></div>
+    <div class="pe-line"><span>سعر الكتالوج</span><span id="peCatalogPrice"></span></div>
+    <div id="peEditedNote" class="pe-note hidden"></div>
+    <label class="pe-label" for="peInput">السعر الجديد (OMR)</label>
+    <input id="peInput" type="text" inputmode="decimal" autocomplete="off">
+    <div id="peError" class="pe-error hidden"></div>
+    <div class="pe-hint">يتغيّر السعر في هذا النظام فقط ولجميع المستخدمين — لا يغيّر شيئًا في دفترة.</div>
+    <div class="legend-actions">
+      <button class="btn primary" id="btnPriceSave"><i class="fa-solid fa-check"></i> حفظ</button>
+      <button class="btn ghost hidden" id="btnPriceRestore"><i class="fa-solid fa-rotate-left"></i> رجوع لسعر الكتالوج</button>
+      <button class="btn ghost" id="btnPriceCancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <div id="proposalOverlay" class="overlay hidden">
   <div class="popup bigmodal" style="width:420px">
     <button class="closeModal" id="closeProposalModal"><i class="fa-solid fa-xmark"></i></button>
