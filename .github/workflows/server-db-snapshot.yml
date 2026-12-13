@@ -1,0 +1,29 @@
+name: Server DB snapshot (copy only)
+
+# Manual: copies the live SQLite database to a dated file next to it, so a restore or repair can
+# never lose what is there now. Copies only — never changes or deletes the live file.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Trust Hostinger host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p 65002 72.60.105.78 >> ~/.ssh/known_hosts
+      - name: Copy
+        run: |
+          ssh -p 65002 -o StrictHostKeyChecking=yes u361675484@72.60.105.78 '
+            set -e
+            cd /home/u361675484/domains/abdo1.com/public_html/neolife/data
+            dest="neolife.sqlite.snapshot-$(date -u +%Y%m%dT%H%M%SZ)"
+            cp -p neolife.sqlite "$dest"
+            ls -l neolife.sqlite*
+            cmp neolife.sqlite "$dest" && echo "copy verified identical: $dest"
+          '
