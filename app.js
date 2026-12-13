@@ -106,17 +106,35 @@
     }));
   }
 
+  // false = the systems config could not be fetched (as opposed to: fetched, and really empty).
+  // The two must never be confused — an unloaded config looks like "no systems at all", and
+  // saving THAT from Customize would wipe the real one on the server for everybody.
+  let systemsLoadFailed = false;
   async function loadSystems() {
-    try {
-      // goes through save_systems.php (a dynamic PHP response, never cached by the
-      // host's CDN) rather than the static systems.json file, so a save made via
-      // the Customize modal is reflected immediately on the next load for everyone
-      const res = await fetch('save_systems.php', { cache: 'no-store' });
-      systemsData = await res.json();
-    } catch (e) {
-      systemsData = { groups: [] };
+    // goes through save_systems.php (a dynamic PHP response, never cached by the host's CDN)
+    // rather than the static systems.json file, so a save made via the Customize modal is
+    // reflected immediately on the next load for everyone. A slow or dropped request is retried
+    // a few times before giving up.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const res = await fetch('save_systems.php', { cache: 'no-store' });
+        if (res.status === 401) { location.href = '/login.php'; return false; } // session ended
+        if (res.status === 404) { systemsData = { groups: [] }; systemsLoadFailed = false; rebuildCodeToMarkerTypeMap(); return true; }
+        if (!res.ok) throw new Error('status ' + res.status);
+        const data = await res.json();
+        if (!data || !Array.isArray(data.groups)) throw new Error('unexpected response');
+        systemsData = data;
+        systemsLoadFailed = false;
+        rebuildCodeToMarkerTypeMap();
+        return true;
+      } catch (e) {
+        if (attempt < 2) await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+      }
     }
+    systemsLoadFailed = true;
+    if (!systemsData || !Array.isArray(systemsData.groups)) systemsData = { groups: [] }; // keep an earlier good copy if there is one
     rebuildCodeToMarkerTypeMap();
+    return false;
   }
 
   async function init() {
@@ -514,7 +532,19 @@
     list.innerHTML = '';
     const groups = (systemsData && systemsData.groups) || [];
     if (!groups.length) {
-      list.innerHTML = '<div id="catEmpty">تعذر تحميل الأنظمة — استخدم كامل الكتالوج</div>';
+      if (systemsLoadFailed) {
+        // the request failed (slow/dropped connection) — the systems still exist on the server
+        list.innerHTML = '<div id="catEmpty">تعذّر تحميل الأنظمة من السيرفر<br><button type="button" class="btn primary" id="btnRetrySystems" style="margin-top:12px"><i class="fa-solid fa-rotate-right"></i> إعادة المحاولة</button><div style="margin-top:10px;font-size:12px">أو استخدم «عرض كامل الكتالوج» مؤقتًا</div></div>';
+        $('#btnRetrySystems').addEventListener('click', async (e) => {
+          e.currentTarget.disabled = true;
+          e.currentTarget.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> جارٍ التحميل…';
+          const ok = await loadSystems();
+          renderSidebar();
+          if (ok) renderMarkers(); else toast('ما زال التحميل متعذّرًا — تحقق من الاتصال');
+        });
+      } else {
+        list.innerHTML = '<div id="catEmpty">لا توجد أنظمة محفوظة — أضفها من «تخصيص»، أو استخدم «عرض كامل الكتالوج»</div>';
+      }
       return;
     }
     const frag = document.createDocumentFragment();
@@ -586,7 +616,16 @@
   }
 
   // ---------- Customize (systems) modal ----------
-  function openCustomize() {
+  async function openCustomize() {
+    // Never open on a config that failed to load: it would show (and could then save) an empty
+    // list over the real one. Try once more first; if it still can't be fetched, stay closed.
+    if (systemsLoadFailed) {
+      toast('جارٍ تحميل الأنظمة…');
+      const ok = await loadSystems();
+      renderSidebar();
+      if (!ok) { toast('تعذّر تحميل الأنظمة من السيرفر — لا يمكن فتح «تخصيص» الآن'); return; }
+      renderMarkers();
+    }
     customizeDraft = JSON.parse(JSON.stringify(systemsData || { groups: [] }));
     customizeSavedJson = JSON.stringify(customizeDraft);
     renderCustomizeBody();

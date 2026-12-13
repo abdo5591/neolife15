@@ -50,6 +50,14 @@ function neolife_get_pdo($dbFile, $dataDir) {
         data TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )');
+    // Every version that gets replaced is kept here first (last 40), so a bad save — a wiped
+    // or half-edited config — can be looked up and put back instead of being lost for good.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS systems_config_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        data TEXT NOT NULL,
+        replaced_at TEXT NOT NULL,
+        replaced_by TEXT NOT NULL
+    )');
     return $pdo;
 }
 
@@ -71,6 +79,13 @@ function neolife_write($dbFile, $dataDir, $jsonFallback, $json) {
     if (neolife_sqlite_available()) {
         try {
             $pdo = neolife_get_pdo($dbFile, $dataDir);
+            $prev = $pdo->query('SELECT data FROM systems_config WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
+            if ($prev && isset($prev['data']) && $prev['data'] !== $json) {
+                $pdo->prepare('INSERT INTO systems_config_history (data, replaced_at, replaced_by) VALUES (:d, :t, :u)')
+                    ->execute([':d' => $prev['data'], ':t' => gmdate('c'), ':u' => (string)auth_current_user()]);
+                $pdo->exec('DELETE FROM systems_config_history WHERE id NOT IN
+                            (SELECT id FROM systems_config_history ORDER BY id DESC LIMIT 40)');
+            }
             $stmt = $pdo->prepare(
                 'INSERT INTO systems_config (id, data, updated_at) VALUES (1, :data, :ts)
                  ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at'
@@ -88,6 +103,41 @@ function neolife_write($dbFile, $dataDir, $jsonFallback, $json) {
         rename($tmp, $jsonFallback);
     }
     return $savedToDb;
+}
+
+// Read-only access to the kept history (see systems_config_history above):
+//   ?history=1      -> list of kept versions (newest first) with their sizes
+//   ?history_id=N   -> that version's full config
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && (isset($_GET['history']) || isset($_GET['history_id']))) {
+    if (!neolife_sqlite_available()) { http_response_code(404); echo json_encode(['error' => 'no history store']); exit; }
+    try {
+        $pdo = neolife_get_pdo($dbFile, $dataDir);
+        if (isset($_GET['history_id'])) {
+            $st = $pdo->prepare('SELECT data FROM systems_config_history WHERE id = :id');
+            $st->execute([':id' => (int)$_GET['history_id']]);
+            $row = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$row) { http_response_code(404); echo json_encode(['error' => 'not found']); exit; }
+            echo $row['data'];
+            exit;
+        }
+        $out = [];
+        foreach ($pdo->query('SELECT id, data, replaced_at, replaced_by FROM systems_config_history ORDER BY id DESC') as $r) {
+            $d = json_decode($r['data'], true);
+            $systems = 0; $codes = 0;
+            foreach ((is_array($d) && isset($d['groups']) && is_array($d['groups'])) ? $d['groups'] : [] as $g) {
+                foreach ((isset($g['systems']) && is_array($g['systems'])) ? $g['systems'] : [] as $sy) {
+                    $systems++;
+                    $codes += (isset($sy['codes']) && is_array($sy['codes'])) ? count($sy['codes']) : 0;
+                }
+            }
+            $out[] = ['id' => (int)$r['id'], 'replaced_at' => $r['replaced_at'], 'replaced_by' => $r['replaced_by'],
+                      'systems' => $systems, 'codes' => $codes];
+        }
+        echo json_encode(['history' => $out]);
+    } catch (Exception $e) {
+        http_response_code(500); echo json_encode(['error' => 'history unavailable']);
+    }
+    exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
@@ -126,6 +176,17 @@ foreach ($data['groups'] as $g) {
             echo json_encode(['error' => 'invalid system shape']);
             exit;
         }
+    }
+}
+
+// Never let an empty list replace a config that has systems in it: that is what a page whose
+// systems failed to load would send, and it would wipe the setup for every user.
+if (count($data['groups']) === 0) {
+    $existing = json_decode((string)neolife_read($dbFile, $dataDir, $jsonFallback), true);
+    if (is_array($existing) && !empty($existing['groups'])) {
+        http_response_code(409);
+        echo json_encode(['error' => 'refusing to replace the existing systems with an empty list']);
+        exit;
     }
 }
 
