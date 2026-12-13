@@ -139,6 +139,9 @@
     loadImageBundles().then(() => {
       renderSidebar();
       if (currentFloorId) renderMarkers();
+      // an Export preview opened before the photos arrived was drawn without them — redraw it
+      const csvOv = $('#csvOverlay');
+      if (csvOv && !csvOv.classList.contains('hidden')) renderQuotePreview(quotationRows());
     });
   }
 
@@ -2399,7 +2402,16 @@
   };
   const DAFTRA_BUSINESS_LINES = ['AMAN TECHNOLOGY LLC', 'CR 1590328 · VAT IN OM1100531929', 'Muscat, Al Hail · +968 94475556'];
   const DAFTRA_VAT_RATE = 0.05;
+  // The template text is inlined into the page by index.php (window.NEOLIFE_DAFTRA_TEMPLATE), so
+  // the preview never waits on the network: fetched on demand, it had to queue behind the ~50MB
+  // of product-photo bundles that every visitor re-downloads right after a deploy, and sat on
+  // "preparing…" for as long as those took. The fetch below is only a fallback for a page that
+  // somehow has no inlined copy.
   let daftraTemplatePromise = null;
+  function inlineDaftraTemplate() {
+    const t = window.NEOLIFE_DAFTRA_TEMPLATE;
+    return (typeof t === 'string' && t.indexOf('{%items_list%}') !== -1) ? t : null;
+  }
   function loadDaftraTemplate() {
     if (!daftraTemplatePromise) {
       daftraTemplatePromise = fetch(`daftra_preview/template.html?v=${BUILD_V}`)
@@ -2477,22 +2489,35 @@
     html = html.replace('<body>', '<style type="text/css">.invoice-inner{margin:0 10px !important}</style><body>');
     return { html, warnings: Array.from(new Set(warnings)), total };
   }
+  let quotePreviewRun = 0;
   async function renderQuotePreview(rows) {
     const frame = $('#quotePreviewFrame'), warnEl = $('#quotePreviewWarnings');
     if (!frame) return;
+    const run = ++quotePreviewRun; // a newer render always wins over an older one still waiting
     const message = (t) => { frame.srcdoc = `<body style="font:14px sans-serif;color:#64748b;padding:28px;direction:rtl">${t}</body>`; };
-    message('جارٍ تجهيز المعاينة…');
     warnEl.classList.add('hidden'); warnEl.innerHTML = '';
-    let tpl;
-    try { tpl = await loadDaftraTemplate(); }
-    catch (e) { message('تعذّر تحميل قالب الكوتيشن — أغلق النافذة وافتحها مرة أخرى.'); return; }
-    const d = new Date(), two = (n) => String(n).padStart(2, '0');
-    const out = buildDaftraPreview(tpl, rows, {
-      baseUrl: new URL('.', location.href).href,
-      client: ($('#projectName').value || '').trim(),
-      preparedBy: (($('#userChip') && $('#userChip').textContent) || '').trim(),
-      date: `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`
-    });
+    let tpl = inlineDaftraTemplate();
+    if (!tpl) {
+      message('جارٍ تجهيز المعاينة…');
+      try { tpl = await loadDaftraTemplate(); }
+      catch (e) { if (run === quotePreviewRun) message('تعذّر تحميل قالب الكوتيشن — أغلق النافذة وافتحها مرة أخرى.'); return; }
+      if (run !== quotePreviewRun) return;
+    }
+    let out;
+    try {
+      const d = new Date(), two = (n) => String(n).padStart(2, '0');
+      out = buildDaftraPreview(tpl, rows, {
+        baseUrl: new URL('.', location.href).href,
+        client: ($('#projectName').value || '').trim(),
+        preparedBy: (($('#userChip') && $('#userChip').textContent) || '').trim(),
+        date: `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`
+      });
+    } catch (e) {
+      // never leave the pane stuck on a waiting message — say that it failed, and why
+      console.error('quotation preview failed', e);
+      message('تعذّر إنشاء المعاينة: ' + escapeHtml(e && e.message ? e.message : String(e)));
+      return;
+    }
     frame.srcdoc = out.html;
     if (out.warnings.length) {
       warnEl.classList.remove('hidden');

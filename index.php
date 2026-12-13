@@ -732,6 +732,13 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<?php
+// The Daftra print template for the Export preview, inlined so the preview opens instantly
+// instead of waiting on a separate request (see inlineDaftraTemplate() in app.js). JSON_HEX_TAG
+// keeps the template's own </script> from ending this one.
+$daftraTpl = @file_get_contents(__DIR__ . '/daftra_preview/template.html');
+?>
+<script>window.NEOLIFE_DAFTRA_TEMPLATE = <?= json_encode($daftraTpl === false ? null : $daftraTpl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;</script>
 <script src="symbols.js"></script>
 <script src="app.js"></script>
 </body>
