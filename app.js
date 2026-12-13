@@ -8,6 +8,12 @@
   // pre-deploy copy (e.g. missing a just-added product) for days. Appending ?v=BUILD_V makes
   // every deploy a brand-new URL for these fetches, which is never a stale cache hit.
   const BUILD_V = 'DEV_BUILD';
+  // The product-photo bundles (~50MB in total) get a version of their own: the hash of the
+  // bundles/ folder's contents, also filled in by deploy.yml. It only changes when a photo is
+  // actually added or changed, so an ordinary code deploy no longer makes every browser download
+  // all 50MB again — which, for minutes after each deploy, also held up every other request the
+  // page made (the Export preview, a Customize save) behind those downloads.
+  const BUNDLES_V = 'DEV_BUNDLES';
   const pdfAvailable = typeof pdfjsLib !== 'undefined';
   if (pdfAvailable) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -93,7 +99,7 @@
     const idxs = Array.from({ length: IMAGE_BUNDLE_COUNT }, (_, i) => i);
     await Promise.all(idxs.map(async (i) => {
       try {
-        const res = await fetch(`bundles/img_bundle_${i}.json?v=${BUILD_V}`);
+        const res = await fetch(`bundles/img_bundle_${i}.json?v=${BUNDLES_V}`);
         const obj = await res.json();
         Object.assign(imageMap, obj);
       } catch (e) { /* that bundle just won't have images available */ }
@@ -582,21 +588,29 @@
   // ---------- Customize (systems) modal ----------
   function openCustomize() {
     customizeDraft = JSON.parse(JSON.stringify(systemsData || { groups: [] }));
+    customizeSavedJson = JSON.stringify(customizeDraft);
     renderCustomizeBody();
     setSaveStatus('');
     $('#customizeOverlay').classList.remove('hidden');
   }
   // Every add/remove is auto-saved (debounced) as it happens — see scheduleCustomizeSave() — so
   // closing the panel any way (X, "إغلاق", clicking outside) only needs to flush whatever hasn't
-  // been saved yet, never discard it. That's what fixes someone adding a bunch of products across
-  // several cards and clicking away before ever pressing the "save" button.
-  async function closeCustomize() {
+  // been saved yet, never discard it.
+  // Closing never waits on the server, though: the panel shuts at once and any flush runs in the
+  // background. And when nothing was changed (the panel was just opened and closed), nothing is
+  // sent at all — a slow connection can no longer hold the panel open, and an untouched copy can
+  // no longer overwrite changes someone else saved in the meantime.
+  function closeCustomize() {
     clearTimeout(customizeSaveTimer);
-    if (customizeDraft) { try { await saveCustomize(true); } catch (e) {} }
+    const draft = customizeDraft;
     customizeDraft = null;
     $('#customizeOverlay').classList.add('hidden');
+    if (draft && JSON.stringify(draft) !== customizeSavedJson) {
+      persistSystems(draft).then(ok => { if (!ok) toast('تعذّر حفظ آخر تعديلات التخصيص — افتح "تخصيص" وأعدها'); });
+    }
   }
   let customizeSaveTimer = null;
+  let customizeSavedJson = ''; // what the server has, as far as this panel knows — see closeCustomize()
   function scheduleCustomizeSave() {
     clearTimeout(customizeSaveTimer);
     setSaveStatus('pending');
@@ -839,28 +853,36 @@
     });
   }
 
-  async function saveCustomize(silent) {
-    if (!customizeDraft) return;
-    setSaveStatus('saving');
+  // Sends one snapshot of the systems config to the server and, on success, makes it the live
+  // config. Works on the snapshot it is given, so it is safe to finish after the panel has closed.
+  async function persistSystems(draft) {
+    const json = JSON.stringify(draft);
     try {
       const res = await fetch('save_systems.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(customizeDraft),
+        body: json,
       });
       if (!res.ok) throw new Error('bad status');
       const data = await res.json();
       if (!data.ok) throw new Error(data.error || 'unknown error');
-      systemsData = JSON.parse(JSON.stringify(customizeDraft));
+      systemsData = JSON.parse(json);
+      customizeSavedJson = json;
       rebuildCodeToMarkerTypeMap();
       renderSidebar();
       renderMarkers(); // a changed marker-type for a system should repaint already-placed devices right away
-      setSaveStatus('saved');
-      if (!silent) toast('تم حفظ التحديث');
+      return true;
     } catch (e) {
-      setSaveStatus('error');
-      if (!silent) toast('تعذر حفظ التحديث — تأكد من رفع save_systems.php على السيرفر');
+      return false;
     }
+  }
+  async function saveCustomize(silent) {
+    const draft = customizeDraft;
+    if (!draft) return;
+    setSaveStatus('saving');
+    const ok = await persistSystems(draft);
+    if (customizeDraft === draft) setSaveStatus(ok ? 'saved' : 'error'); // panel still open on this draft
+    if (!silent) toast(ok ? 'تم حفظ التحديث' : 'تعذر حفظ التحديث — تأكد من رفع save_systems.php على السيرفر');
   }
 
   function armDevice(code) {

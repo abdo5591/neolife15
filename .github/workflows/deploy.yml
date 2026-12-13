@@ -39,6 +39,14 @@ jobs:
           # BUILD_V comment in app.js for why these need it too.
           sed -i "s/const BUILD_V = '[^']*'/const BUILD_V = '${v}'/" app.js
           grep -n 'BUILD_V' app.js
+          # The ~50MB of product-photo bundles are versioned separately, by the hash of the
+          # bundles/ folder's contents: that only changes when a photo is added or changed, so a
+          # code-only deploy leaves every browser's cached copy valid instead of forcing a full
+          # 50MB re-download (see the BUNDLES_V comment in app.js). The check makes the deploy
+          # fail loudly rather than ship a placeholder version that would never bust the cache.
+          bv="$(git rev-parse HEAD:bundles | cut -c1-12)"
+          sed -i "s/const BUNDLES_V = '[^']*'/const BUNDLES_V = '${bv}'/" app.js
+          grep -n "const BUNDLES_V = '${bv}'" app.js
 
       - name: Deploy via rsync over SSH
         run: |
