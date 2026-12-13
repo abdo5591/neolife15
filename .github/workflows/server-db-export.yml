@@ -1,0 +1,53 @@
+name: Server DB export (encrypted, for migration)
+
+# Manual: takes a consistent copy of the live SQLite database (VACUUM INTO, so it is safe while
+# the site is in use), and returns it ONLY in encrypted form: AES-256 with a random key, that key
+# sealed with the RSA public key passed in. The artifact is useless without the matching private
+# key, which never enters GitHub. Nothing is left behind on the server.
+on:
+  workflow_dispatch:
+    inputs:
+      public_key_b64:
+        description: "base64 of the recipient's RSA public key (PEM)"
+        required: true
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Trust Hostinger host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p 65002 72.60.105.78 >> ~/.ssh/known_hosts
+      - name: Export and encrypt
+        env:
+          PUB: ${{ github.event.inputs.public_key_b64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo "$PUB" | base64 -d > pub.pem
+          openssl pkey -pubin -in pub.pem -noout
+          ssh -p 65002 -o StrictHostKeyChecking=yes u361675484@72.60.105.78 '
+            set -e
+            cd /home/u361675484/domains/abdo1.com/public_html/neolife/data
+            t=$(mktemp -d)
+            php -r "\$p=new PDO(\"sqlite:neolife.sqlite\"); \$p->exec(\"VACUUM INTO \x27$t/db.sqlite\x27\");"
+            gzip -9 -c "$t/db.sqlite"
+            rm -rf "$t"
+          ' > db.sqlite.gz
+          openssl rand -out key.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in db.sqlite.gz -out out/db.sqlite.gz.enc -pass file:key.bin 2>/dev/null || { mkdir -p out; openssl enc -aes-256-cbc -pbkdf2 -salt -in db.sqlite.gz -out out/db.sqlite.gz.enc -pass file:key.bin; }
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep -in key.bin -out out/key.bin.enc
+          sha256sum db.sqlite.gz | cut -d" " -f1 > out/db.sqlite.gz.sha256
+          ls -l db.sqlite.gz out
+          rm -f db.sqlite.gz key.bin
+      - name: Upload (encrypted only)
+        uses: actions/upload-artifact@v4
+        with:
+          name: neolife-db-encrypted
+          path: out/
+          retention-days: 1
