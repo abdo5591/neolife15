@@ -244,6 +244,22 @@
   .savestatus.error{color:var(--danger)}
   @keyframes spin{to{transform:rotate(360deg)}}
 
+  /* Export modal: CSV on one side, the Daftra quotation replica on the other */
+  .csv-modal{width:1180px;max-width:96vw;height:92vh;max-height:92vh}
+  .csv-layout{display:flex;gap:16px;flex:1;min-height:0}
+  .csv-side{flex:0 0 340px;min-width:0;overflow:auto}
+  .csv-preview{flex:1;min-width:0;display:flex;flex-direction:column}
+  .csv-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:13.5px}
+  .csv-preview-head .btn{font-size:12px;padding:5px 12px;flex:0 0 auto;width:auto}
+  #quotePreviewFrame{flex:1;min-height:0;width:100%;border:1px solid var(--border);border-radius:10px;background:#fff}
+  #quotePreviewWarnings{direction:rtl;background:#fff7ed;border:1px solid #fdba74;color:#9a3412;border-radius:8px;padding:8px 12px;margin-bottom:8px;font-size:12.5px;line-height:1.6;max-height:110px;overflow:auto}
+  #quotePreviewWarnings ul{margin:2px 18px 0 0;padding:0}
+  @media (max-width:900px){
+    .csv-layout{flex-direction:column;overflow:auto}
+    .csv-side{flex:0 0 auto;overflow:visible}
+    .csv-preview{flex:0 0 auto}
+    #quotePreviewFrame{flex:0 0 auto;height:75vh}
+  }
   #csvOut{width:100%;height:200px;font-family:ui-monospace,Consolas,monospace;font-size:12.5px;border:1px solid var(--border);border-radius:8px;padding:10px;resize:vertical}
 
   /* Per-bundle-device accessory-summary notes, under the CSV textarea — each copied on its own,
@@ -637,16 +653,29 @@
 
 <!-- CSV modal -->
 <div id="csvOverlay" class="overlay hidden">
-  <div class="popup bigmodal" style="width:560px">
+  <div class="popup bigmodal csv-modal">
     <button class="closeModal" id="closeCsv"><i class="fa-solid fa-xmark"></i></button>
     <h2>Export CSV</h2>
     <div class="sub">Product code + quantity, combined across all floors — paste into Daftra</div>
-    <textarea id="csvOut" readonly></textarea>
-    <div class="legend-actions">
-      <button class="btn ghost" id="btnCopyCsv"><i class="fa-regular fa-copy"></i> Copy to Clipboard</button>
-      <button class="btn primary" id="btnDownloadCsv"><i class="fa-solid fa-download"></i> Download CSV</button>
+    <div class="csv-layout">
+      <div class="csv-side">
+        <textarea id="csvOut" readonly></textarea>
+        <div class="legend-actions">
+          <button class="btn ghost" id="btnCopyCsv"><i class="fa-regular fa-copy"></i> Copy to Clipboard</button>
+          <button class="btn primary" id="btnDownloadCsv"><i class="fa-solid fa-download"></i> Download CSV</button>
+        </div>
+        <div id="csvBundleNotes" class="hidden"></div>
+      </div>
+      <!-- Replica of the quotation Daftra will print from these rows — see renderQuotePreview() in app.js -->
+      <div class="csv-preview">
+        <div class="csv-preview-head">
+          <b>معاينة الكوتيشن كما سيظهر في دفترة</b>
+          <button class="btn ghost" id="btnPrintQuotePreview"><i class="fa-solid fa-print"></i> طباعة / PDF</button>
+        </div>
+        <div id="quotePreviewWarnings" class="hidden"></div>
+        <iframe id="quotePreviewFrame" title="Quotation preview"></iframe>
+      </div>
     </div>
-    <div id="csvBundleNotes" class="hidden"></div>
   </div>
 </div>
 

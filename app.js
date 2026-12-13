@@ -2367,6 +2367,137 @@
     $('#csvOut').value = rows.map(r => `${r.code}\t${r.qty}\t${r.price}`).join('\n');
     renderCsvBundleNotes(rows.bundleNotes, rows.bundleLineUnderCameras);
     $('#csvOverlay').classList.remove('hidden');
+    renderQuotePreview(rows);
+  }
+
+  // ---------- Daftra quotation preview (inside the Export modal) ----------
+  // A replica of the quotation Daftra will print from the exported rows, so the engineer can
+  // check the whole thing before pasting. It is rendered from NEO LIFE's real Daftra print
+  // template (daftra_preview/template.html — the same HTML/CSS/script that is installed in
+  // Daftra, kept verbatim) inside an iframe: the {%...%} placeholders Daftra normally fills are
+  // filled here from the same rows the CSV is built from, and the template's own script then
+  // does exactly what it does in Daftra (Arabic description under the English one, SERVICE /
+  // INCLUDED tags, the "Professional services" cards). If the Daftra template is ever changed,
+  // replace that one file and the preview follows.
+  //
+  // What the tool cannot know — and so the preview cannot show — is anything typed in Daftra
+  // itself after pasting: per-line discounts, a price edited by hand, the estimate number.
+  // The two Daftra-only lines that are not in catalog.json (wording copied from Daftra):
+  const DAFTRA_FIXED_ITEMS = {
+    '000002': {
+      name: 'COMMISSIONING - PROGRAMMING - INSTALLATION',
+      description_en: 'Includes installation verification, configuration, and functional testing to ensure systems meet design specifications and operate as intended. Covers integration, performance checks, and handover documentation.',
+      description_ar: 'تشمل التحقق من التركيب والإعداد والاختبار الوظيفي للتأكد أن الأنظمة تعمل كما صُممت، مع الربط وفحص الأداء ومستندات التسليم.',
+      img: 'daftra_preview/000002.png'
+    },
+    '000031': {
+      name: 'CAMERA ACCESSORIES',
+      description_en: '...SHELF - POU- CAMERA BOX - ETC.',
+      description_ar: 'ملحقات الانتركم: رفوف، علب تركيب، صناديق كاميرات وغيرها.',
+      img: 'daftra_preview/000031.png'
+    }
+  };
+  const DAFTRA_BUSINESS_LINES = ['AMAN TECHNOLOGY LLC', 'CR 1590328 · VAT IN OM1100531929', 'Muscat, Al Hail · +968 94475556'];
+  const DAFTRA_VAT_RATE = 0.05;
+  let daftraTemplatePromise = null;
+  function loadDaftraTemplate() {
+    if (!daftraTemplatePromise) {
+      daftraTemplatePromise = fetch(`daftra_preview/template.html?v=${BUILD_V}`)
+        .then(r => { if (!r.ok) throw new Error('template ' + r.status); return r.text(); })
+        .catch(e => { daftraTemplatePromise = null; throw e; });
+    }
+    return daftraTemplatePromise;
+  }
+  // Pure: template text + quotation rows + header context -> { html, warnings, total }.
+  function buildDaftraPreview(tpl, rows, ctx) {
+    const num = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    const multiline = (t) => escapeHtml(String(t || '').replace(/\r/g, '').trim()).replace(/\n/g, '<br>');
+    const warnings = [];
+    let itemTotal = 0;
+    const body = rows.map((r, i) => {
+      const fixed = DAFTRA_FIXED_ITEMS[r.code];
+      const cat = catalogByCode[r.code];
+      const info = fixed || cat;
+      if (!info) warnings.push(`الكود ${r.code} غير موجود في الكتالوج — سيظهر في دفترة باسمه وسعره هناك`);
+      // Same rule Daftra applies on paste: an explicit price in the row wins, a blank one
+      // means "use the product's own price".
+      const rawPrice = (r.price !== '' && r.price != null) ? r.price : (cat ? cat.price : '');
+      const unit = parseFloat(rawPrice);
+      const hasPrice = isFinite(unit);
+      if (!hasPrice && r.code === COMMISSIONING_DAFTRA_CODE) warnings.push('بند COMMISSIONING بدون سعر — أدخل سعر المهندس قبل التصدير');
+      else if (!hasPrice && info) warnings.push(`${info.name} (${r.code}) بدون سعر في الكتالوج`);
+      else if (hasPrice && unit === 0 && info) warnings.push(`${info.name} (${r.code}) سعره صفر في الكتالوج`);
+      const sub = hasPrice ? unit * r.qty : 0;
+      itemTotal += sub;
+      const imgSrc = fixed ? (ctx.baseUrl + fixed.img) : (cat && cat.image && imageMap[cat.image]) || '';
+      return `<tr class="${i % 2 ? 'dynamic_even' : 'dynamic_odd'}">` +
+        `<td class="col-1">${escapeHtml(info ? info.name : r.code)}</td>` +
+        `<td class="col-2">${multiline(info && info.description_en)}</td>` +
+        `<td class="col-3">${imgSrc ? `<img src="${escapeHtml(imgSrc)}" alt="">` : ''}</td>` +
+        `<td class="col-4">${multiline(info && info.description_ar)}</td>` +
+        `<td class="col-7">${hasPrice ? num(unit) : '—'}</td>` +
+        `<td class="col-6">${escapeHtml(r.qty)}</td>` +
+        `<td class="col-9"></td>` +
+        `<td class="col-11">${hasPrice ? num(sub) : '—'}</td></tr>`;
+    }).join('');
+    const vat = itemTotal * DAFTRA_VAT_RATE;
+    const total = itemTotal + vat;
+    const totalRow = (label, value, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td style="width:415px"></td><td style="width:85px">${label}</td><td style="width:140px">${value}</td></tr>`;
+    const itemsList =
+      `<table id="listing_table" width="100%" border="0" cellspacing="0" cellpadding="0"><thead><tr>` +
+      `<th class="col-1">Item</th><th class="col-2">Description</th><th class="col-3"></th><th class="col-4"></th>` +
+      `<th class="col-7">Unit Price</th><th class="col-6">Quantity</th><th class="col-9">Discount</th><th class="col-11">Subtotal</th>` +
+      `</tr></thead><tbody>${body}</tbody></table>` +
+      `<table class="total-table" width="100%" border="0" cellspacing="0" cellpadding="0"><tbody>` +
+      totalRow('Item Total', num(itemTotal) + ' OMR') +
+      totalRow(`VAT (${Math.round(DAFTRA_VAT_RATE * 100)}%)`, num(vat) + ' OMR') +
+      totalRow('Total', num(total) + ' OMR', 'total-row') +
+      `</tbody></table>`;
+    const business = DAFTRA_BUSINESS_LINES.concat(ctx.preparedBy ? ['Prepared by: ' + ctx.preparedBy] : []);
+    const fill = {
+      html_sticky_header: '', html_sticky_footer: '', custom_fields: '', footer: '',
+      logo: ctx.baseUrl + 'daftra_preview/logo.png', 'logo-width': '240', 'logo-height': '106',
+      business_info: business.map(escapeHtml).join('<br>'),
+      label_invoice_no: 'Estimate No', invoice_number: 'PREVIEW',
+      label_date: 'Estimate Date', invoice_date: escapeHtml(ctx.date),
+      refund_invoice_number_condition: 'style="display:none"', refund_invoice_no_title: '', refund_invoice_number: '',
+      field1: 'Bill To:', client_info: escapeHtml(ctx.client),
+      label_ship: '', ship_info: '',
+      items_list: itemsList
+    };
+    // split/join (not String#replace) so a "$" in a product description is never read as a
+    // replacement pattern; any placeholder this preview has no value for is simply blanked.
+    let html = tpl;
+    Object.keys(fill).forEach(k => { html = html.split('{%' + k + '%}').join(fill[k]); });
+    html = html.replace(/\{%[a-zA-Z0-9_\-]+%\}/g, '');
+    // Measured on a real Daftra PDF (word positions in Estimate draft-2068): Daftra prints the
+    // sheet with a 640px-wide content column (10px side margins), not the 600px this template
+    // file would give on its own — which is what makes the description column 166px wide there.
+    // Same for the totals block (415 / 85 / 140px, set inline above).
+    html = html.replace('<body>', '<style type="text/css">.invoice-inner{margin:0 10px !important}</style><body>');
+    return { html, warnings: Array.from(new Set(warnings)), total };
+  }
+  async function renderQuotePreview(rows) {
+    const frame = $('#quotePreviewFrame'), warnEl = $('#quotePreviewWarnings');
+    if (!frame) return;
+    const message = (t) => { frame.srcdoc = `<body style="font:14px sans-serif;color:#64748b;padding:28px;direction:rtl">${t}</body>`; };
+    message('جارٍ تجهيز المعاينة…');
+    warnEl.classList.add('hidden'); warnEl.innerHTML = '';
+    let tpl;
+    try { tpl = await loadDaftraTemplate(); }
+    catch (e) { message('تعذّر تحميل قالب الكوتيشن — أغلق النافذة وافتحها مرة أخرى.'); return; }
+    const d = new Date(), two = (n) => String(n).padStart(2, '0');
+    const out = buildDaftraPreview(tpl, rows, {
+      baseUrl: new URL('.', location.href).href,
+      client: ($('#projectName').value || '').trim(),
+      preparedBy: (($('#userChip') && $('#userChip').textContent) || '').trim(),
+      date: `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`
+    });
+    frame.srcdoc = out.html;
+    if (out.warnings.length) {
+      warnEl.classList.remove('hidden');
+      warnEl.innerHTML = `<b><i class="fa-solid fa-triangle-exclamation"></i> راجع قبل التصدير:</b><ul>${out.warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}</ul>`;
+    }
   }
 
   // ---------- downloads ----------
@@ -2768,6 +2899,10 @@
     $('#csvOverlay').addEventListener('click', (e) => { if (e.target.id === 'csvOverlay') $('#csvOverlay').classList.add('hidden'); });
     $('#btnCopyCsv').addEventListener('click', async () => {
       try { await navigator.clipboard.writeText($('#csvOut').value); toast('CSV copied — paste into Daftra'); } catch (e) { toast('Could not copy'); }
+    });
+    $('#btnPrintQuotePreview').addEventListener('click', () => {
+      const w = $('#quotePreviewFrame').contentWindow;
+      if (w) { w.focus(); w.print(); }
     });
     $('#btnDownloadCsv').addEventListener('click', async () => {
       const filename = ($('#projectName').value || 'project').replace(/[^\w\- ]+/g, '').trim() + '.csv';

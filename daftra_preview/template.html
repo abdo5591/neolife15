@@ -1,0 +1,327 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<title>NEO LIFE - Quotation</title>
+<link href="https://fonts.googleapis.com/css?family=Poppins:300,400,500,600|Inter:400,500,600,700|Tajawal:400,500,700&amp;display=swap" rel="stylesheet" type="text/css" />
+</head>
+<style type="text/css">
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&family=Inter:wght@400;500;600;700&family=Tajawal:wght@400;500;700&display=swap");
+@page{ size:A4; margin:12mm 0 14mm 0; }
+*{ margin:0; padding:0; }
+*{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+body{ background:#ffffff; font:11px Inter, Tajawal, Arial, Helvetica, sans-serif; color:#0b2239; }
+.invoice-wrap{ width:660px; margin:0 auto; background:#ffffff; color:#0b2239; }
+.invoice-inner{ margin:0 30px; padding:16px 0; }
+.nl-ar{ font-family:Tajawal, Arial, sans-serif !important; direction:rtl; letter-spacing:0 !important; }
+.nl-k{ font-family:Poppins, Inter, Arial, sans-serif; font-size:8.5px; letter-spacing:2.6px; text-transform:uppercase; color:#1f6fb2; font-weight:600; }
+
+/* ---------- header ---------- */
+.nl-top{ position:relative; overflow:hidden; background:#d4e3ef; border-radius:18px; height:140px; margin-bottom:16px; }
+.nl-blob{ position:absolute; border-radius:50%; background:#b8cddf; }
+.nl-blob.b1{ width:150px; height:150px; right:-46px; top:-70px; }
+.nl-blob.b2{ width:90px; height:90px; right:96px; top:-58px; background:#c6d8e7; }
+.nl-blob.b3{ width:120px; height:120px; left:-52px; bottom:-74px; background:#c6d8e7; }
+.nl-blob.b4{ width:60px; height:60px; left:44px; bottom:-40px; }
+.nl-logo{ position:absolute; left:20px; top:20px; background:#ffffff; border-radius:16px; padding:12px 18px; }
+.nl-logo img{ display:block; max-height:76px; width:auto !important; height:auto !important; max-width:240px; }
+.nl-title{ position:absolute; right:24px; top:28px; text-align:right; }
+.nl-title .t{ font-family:Poppins, Inter, Arial, sans-serif; font-size:25px; font-weight:300; letter-spacing:8px; color:#0b2239; line-height:28px; }
+.nl-title .a{ font-family:Tajawal, Arial, sans-serif; font-size:15px; font-weight:700; color:#1f6fb2; margin-top:2px; }
+.nl-title .s{ font-family:Poppins, Inter, Arial, sans-serif; font-size:11px; font-weight:500; letter-spacing:2.6px; text-transform:uppercase; color:#4c6680; margin-top:8px; }
+
+.nl-head td{ vertical-align:top; }
+#business_info, #business_info *{ font-size:10.5px !important; line-height:1.55 !important; color:#3d5670 !important; text-align:left !important; }
+#business_info::first-line{ font-size:12.5px !important; font-weight:700 !important; color:#0b2239 !important; }
+#business_info b, #business_info strong{ font-size:12.5px !important; color:#0b2239 !important; }
+#invoice_basics{ border-collapse:separate; }
+#invoice_basics td.nl-num{ background:#eef4f9; border-radius:12px; padding:9px 14px !important; text-align:left !important; vertical-align:top; }
+#invoice_basics td.nl-gap{ width:8px; padding:0 !important; }
+#label_invoice_no, #label_date, #refund_label_invoice_no, #field1{
+display:block; font-family:Poppins, Inter, Arial, sans-serif; font-size:8px; letter-spacing:2px; text-transform:uppercase; color:#4c6680; font-weight:500; margin-bottom:2px; }
+.nl-val, .nl-val *{ font-size:13px !important; font-weight:700 !important; color:#0b2239 !important; }
+.qr-code{ text-align:right; }
+#shipping_options, #label_ship, #ship_info{ display:none !important; }
+
+.nl-meta{ margin:16px 0 14px; border-collapse:separate; }
+.nl-meta td{ vertical-align:top; }
+.nl-bill{ border-left:4px solid #1f6fb2; padding:2px 0 2px 12px !important; }
+#client_info, #client_info *{ font-size:10.5px !important; line-height:1.5 !important; color:#3d5670 !important; }
+#client_info::first-line{ font-size:15px !important; font-weight:700 !important; color:#0b2239 !important; }
+#client_info > b:first-child, #client_info > strong:first-child{ font-size:15px !important; color:#0b2239 !important; }
+#client_info p, #client_info div{ margin:0 !important; padding:0 !important; }
+#custom_fields{ font-size:10.3px; color:#3d5670; }
+
+/* ---------- promise strip ---------- */
+.nl-why{ border-collapse:separate; border-spacing:6px 0; margin:0 -6px 16px; page-break-inside:avoid; }
+.nl-why td{ width:20%; background:#eef4f9; border-radius:12px; padding:10px 9px; vertical-align:top; }
+.nl-why b{ display:block; font-family:Poppins, Inter, Arial, sans-serif; font-size:17px; font-weight:500; color:#1f6fb2; line-height:20px; }
+.nl-why span{ display:block; font-size:9.6px; font-weight:700; color:#0b2239; margin-top:2px; }
+.nl-why i{ display:block; font-style:normal; font-size:8.8px; color:#4c6680; line-height:1.35; margin-top:2px; }
+
+/* ---------- item table (old-WebKit safe flex) ---------- */
+#items-list, #items-list *{ font-family:Inter, Tajawal, Arial, Helvetica, sans-serif !important; }
+#items-list table{ border-collapse:collapse; }
+#listing_table{ width:100%; margin:0 !important; display:block; }
+#listing_table thead, #listing_table tbody{ display:block; width:100%; }
+#listing_table tr{ display:-webkit-box; display:flex; -webkit-box-orient:horizontal; flex-direction:row;
+-webkit-box-align:center; align-items:center; width:100%; box-sizing:border-box; page-break-inside:avoid; }
+#listing_table tr > th, #listing_table tr > td{ display:block; box-sizing:border-box; -webkit-box-ordinal-group:6; order:6;
+width:64px; -webkit-box-flex:0; flex:0 0 auto; text-align:right !important; white-space:nowrap; }
+#listing_table tr > [style*="display:none"], #listing_table tr > [style*="display: none"]{ display:none !important; }
+#listing_table .col-3{ -webkit-box-ordinal-group:1; order:1; width:80px; text-align:center !important; }
+#listing_table .col-1{ -webkit-box-ordinal-group:2; order:2; width:122px; text-align:left !important; white-space:normal; }
+#listing_table .col-2{ -webkit-box-ordinal-group:3; order:3; width:auto; -webkit-box-flex:1; flex:1 1 0; text-align:left !important; white-space:normal; min-width:0; }
+#listing_table .col-7{ -webkit-box-ordinal-group:4; order:4; width:74px; }
+#listing_table .col-6{ -webkit-box-ordinal-group:5; order:5; width:62px; text-align:center !important; }
+#listing_table .col-11{ -webkit-box-ordinal-group:8; order:8; width:72px; }
+#listing_table thead tr{ background:#0b2239; border-radius:10px; }
+#listing_table th{ background:transparent !important; color:#ffffff !important; border:0 !important;
+font-size:8.2px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; padding:10px 6px 10px 8px !important; }
+#listing_table th *{ color:#ffffff !important; }
+#listing_table tr.dynamic_odd, #listing_table tr.dynamic_even{ background:#ffffff; border-bottom:1px solid #dde7f0; }
+#listing_table tr.dynamic_even{ background:#f6f9fc; }
+#listing_table tr.dynamic_odd td, #listing_table tr.dynamic_even td{ border:0 !important; background:transparent !important;
+padding:6px 6px !important; font-size:10.4px; color:#22384f; line-height:1.35; }
+#listing_table td.col-3{ padding:5px !important; }
+#listing_table td img{ width:auto !important; height:auto !important; max-width:70px !important; max-height:66px !important; display:block; margin:0 auto; border-radius:8px; }
+#listing_table tr.dynamic_odd td.col-1, #listing_table tr.dynamic_even td.col-1,
+#listing_table tr.dynamic_odd td.col-1 *, #listing_table tr.dynamic_even td.col-1 *{ font-weight:700 !important; font-size:10.2px !important; color:#0b2239 !important; line-height:1.3; word-wrap:break-word; }
+#listing_table tr.dynamic_odd td.col-2, #listing_table tr.dynamic_even td.col-2,
+#listing_table tr.dynamic_odd td.col-2 *, #listing_table tr.dynamic_even td.col-2 *{ font-size:9.4px !important; color:#3d5670 !important; line-height:1.38 !important; }
+#listing_table tr.dynamic_odd td.col-11, #listing_table tr.dynamic_even td.col-11,
+#listing_table tr.dynamic_odd td.col-11 *, #listing_table tr.dynamic_even td.col-11 *{ font-weight:700 !important; color:#0b2239 !important; }
+
+#listing_table td .nl-desc-ar, #listing_table td .nl-desc-ar *{ direction:rtl; text-align:right !important; font-family:Tajawal, Arial, sans-serif !important; font-size:10px !important; color:#1f6fb2 !important; line-height:1.45 !important; }
+#listing_table td .nl-desc-ar{ display:block; margin-top:5px; padding-top:4px; border-top:1px dashed #c9dbea; }
+/* service rows (marked by the script, anywhere in the list) */
+#listing_table tr.nl-svc{ background:#e3eef7 !important; border-left:4px solid #0b2239; border-bottom:2px solid #ffffff; }
+#listing_table tr.nl-svc.nl-free{ border-left-color:#1f6fb2; }
+.nl-tag{ display:block; font-family:Poppins, Inter, Arial, sans-serif !important; font-size:7.5px !important; letter-spacing:1.8px; font-weight:600 !important;
+text-transform:uppercase; color:#ffffff !important; background:#0b2239; border-radius:20px; padding:2px 8px; margin:0 0 4px; width:auto; float:left; clear:both; }
+#listing_table tr.dynamic_odd td.col-1 .nl-tag, #listing_table tr.dynamic_even td.col-1 .nl-tag{ font-size:7.2px !important; line-height:12px !important; color:#ffffff !important; font-weight:600 !important; letter-spacing:1.6px; }
+.nl-free .nl-tag{ background:#1f6fb2; }
+.nl-tag-wrap{ display:block; overflow:hidden; margin-bottom:2px; }
+#listing_table tr td.col-11 .nl-freepill{ font-size:8px !important; color:#1f6fb2 !important; }
+.nl-freepill{ display:block; margin-top:3px; font-size:8px !important; letter-spacing:1.6px; color:#1f6fb2 !important; font-weight:700 !important; }
+
+/* sub-total rows inside the item table (some layouts) */
+#listing_table tr:not(.dynamic_odd):not(.dynamic_even) td{ border:0 !important; border-bottom:1px solid #dde7f0 !important; background:#ffffff !important;
+padding:7px 7px !important; font-size:10px !important; color:#22384f !important; text-align:right !important; white-space:nowrap; }
+#listing_table tr:not(.dynamic_odd):not(.dynamic_even) td:empty{ border-bottom:0 !important; }
+
+/* ---------- totals ---------- */
+#items-list table.total-table:not(#listing_table), #items-list table.total-table:not(#listing_table) tbody,
+#items-list table.total-table:not(#listing_table) tr{ border:0 !important; box-shadow:none !important; background:transparent !important; }
+#items-list table.total-table:not(#listing_table){ page-break-inside:avoid; width:100%; margin-top:10px !important; border:0 !important; }
+#items-list table.total-table:not(#listing_table) td{ border:0 !important; background:transparent !important; padding:6px 9px !important;
+font-size:10.4px !important; color:#22384f !important; text-align:right !important; white-space:nowrap; vertical-align:middle !important; }
+#items-list table.total-table:not(#listing_table) td *{ font-size:10.4px !important; font-weight:400 !important; color:#22384f !important; text-decoration:none !important; border:0 !important; }
+#items-list table.total-table:not(#listing_table) td:not(:first-child){ border-bottom:1px solid #dde7f0 !important; }
+#items-list table.total-table:not(#listing_table) td:last-child{ width:120px; }
+#items-list table.total-table:not(#listing_table) td:last-child, #items-list table.total-table:not(#listing_table) td:last-child *{ color:#0b2239 !important; font-weight:600 !important; }
+#items-list table.total-table:not(#listing_table) tr.total-row td:not(:first-child),
+#items-list table.total-table:not(#listing_table) tr.total-row td:not(:first-child) *{
+background:#0b2239 !important; color:#ffffff !important; font-size:14px !important; font-weight:700 !important; border:0 !important; }
+#items-list table.total-table:not(#listing_table) tr.total-row td:not(:first-child){ padding:12px 10px !important; }
+#items-list table.total-table:not(#listing_table) tr.total-row td:last-child{ border-radius:0 10px 10px 0; }
+#items-list table.total-table:not(#listing_table) tr.total-row td:nth-last-child(2){ border-radius:10px 0 0 10px; }
+
+/* ---------- services ---------- */
+.nl-h{ font-family:Poppins, Inter, Arial, sans-serif; font-size:10px; letter-spacing:2.6px; text-transform:uppercase; font-weight:600; color:#0b2239;
+margin:22px 0 9px; page-break-after:avoid; }
+.nl-h .ar{ float:right; font-family:Tajawal, Arial, sans-serif; font-size:13px; font-weight:700; letter-spacing:0; color:#1f6fb2; }
+.nl-svcs{ display:none; page-break-inside:avoid; }
+html.has-cp .nl-svcs, html.has-dw .nl-svcs{ display:block; }
+.nl-card{ display:none; position:relative; overflow:hidden; border-radius:16px; margin-bottom:9px; page-break-inside:avoid; }
+html.has-cp .nl-card.cp, html.has-dw .nl-card.dw{ display:block; }
+.nl-card table td{ vertical-align:top; }
+.nl-card .l{ background:#0b2239; color:#ffffff; padding:16px 16px 14px; width:38%; position:relative; overflow:hidden; }
+.nl-card .l .n, .nl-card .l .tt, .nl-card .l .ar{ position:relative; z-index:2; }
+.nl-card .l .bb{ position:absolute; width:110px; height:110px; border-radius:50%; background:#16365a; right:-40px; bottom:-50px; }
+.nl-card .l .n{ font-family:Poppins, Inter, Arial, sans-serif; font-size:24px; font-weight:300; color:#9fc2e0; line-height:26px; }
+.nl-card .l .tt{ font-family:Poppins, Inter, Arial, sans-serif; font-size:13px; font-weight:500; color:#ffffff; line-height:17px; margin-top:4px; }
+.nl-card .l .ar{ font-family:Tajawal, Arial, sans-serif; font-size:12px; font-weight:500; color:#c9dbea; margin-top:3px; direction:rtl; text-align:left; }
+.nl-pill{ display:none; position:relative; z-index:2; margin-top:10px; font-family:Poppins, Inter, Arial, sans-serif; font-size:7.8px; letter-spacing:1.8px; font-weight:600; text-transform:uppercase;
+padding:4px 10px; border-radius:20px; }
+.nl-pill.free{ background:#9fc2e0; color:#0b2239; }
+.nl-pill.paid{ background:#ffffff; color:#0b2239; }
+html.cp-free .cp .nl-pill.free, html.cp-paid .cp .nl-pill.paid, html.dw-free .dw .nl-pill.free, html.dw-paid .dw .nl-pill.paid{ display:inline-block; }
+.nl-card .r{ background:#e3eef7; padding:14px 16px; font-size:9.8px; color:#22384f; line-height:1.5; }
+.nl-card .r ul{ list-style:none; margin-top:4px; }
+.nl-card .r li{ padding-left:13px; position:relative; margin-bottom:2px; }
+.nl-card .r li:before{ content:""; position:absolute; left:0; top:5px; width:6px; height:6px; border-radius:50%; background:#1f6fb2; }
+.nl-card .r .f{ font-size:8.8px; color:#4c6680; margin-top:6px; }
+
+/* ---------- payment schedule ---------- */
+.nl-pay{ page-break-inside:avoid; }
+.nl-bar{ border-collapse:separate; border-spacing:4px 0; margin:0 -4px; }
+.nl-bar td{ border-radius:12px; padding:10px 12px; vertical-align:top; color:#0b2239; }
+.nl-bar .p{ font-family:Poppins, Inter, Arial, sans-serif; font-size:22px; font-weight:500; line-height:24px; }
+.nl-bar .x{ font-size:9.6px; font-weight:700; margin-top:2px; }
+.nl-bar .y{ font-family:Tajawal, Arial, sans-serif; font-size:10px; direction:rtl; text-align:left; color:#3d5670; }
+.nl-bar .s1{ background:#0b2239; color:#ffffff; } .nl-bar .s1 .y{ color:#c9dbea; } .nl-bar .s1 .p{ color:#9fc2e0; }
+.nl-bar .s2{ background:#d4e3ef; }
+.nl-bar .s3{ background:#eef4f9; }
+.nl-note{ font-size:9px; color:#4c6680; margin-top:7px; line-height:1.45; }
+
+/* ---------- notes, terms, signatures ---------- */
+.notes-block{ margin:14px 0 0 0; }
+#footer{ font-size:10.3px; color:#22384f; font-style:normal !important; }
+.nl-terms-block{ page-break-inside:avoid; padding-top:6px; }
+.nl-terms{ font-size:9.2px; color:#22384f; line-height:1.45; }
+.nl-col{ vertical-align:top; font-size:9.2px; color:#22384f; line-height:1.45; }
+.nl-col.ar{ direction:rtl; text-align:right; font-family:Tajawal, Arial, sans-serif !important; font-size:10px; font-weight:500; line-height:1.5; }
+.nl-terms ol{ padding-left:14px; }
+.nl-col.ar ol{ padding-left:0; padding-right:16px; }
+.nl-terms li{ margin-bottom:3px; page-break-inside:avoid; }
+.nl-terms li.nl-added{ color:#0b2239; font-weight:600; }
+.nl-terms b{ color:#0b2239; }
+.nl-sign{ margin-top:30px; page-break-inside:avoid; }
+.nl-sign td{ font-family:Poppins, Inter, Arial, sans-serif; font-size:8.5px; letter-spacing:2px; text-transform:uppercase; color:#4c6680; padding-top:6px; border-top:1.5px solid #0b2239; }
+.nl-sign td.g{ border:0; }
+tr, td, th{ page-break-inside:avoid !important; }
+.nl-foot{ margin-top:22px; border-top:1px solid #d4e3ef; padding-top:7px; font-size:8.5px; letter-spacing:.6px; color:#4c6680; text-align:center; page-break-inside:avoid; }
+</style>
+<body>
+<div class="invoice-wrap">
+{%html_sticky_header%}
+<div class="invoice-inner">
+
+<div class="nl-top">
+<div class="nl-blob b1"></div><div class="nl-blob b2"></div><div class="nl-blob b3"></div><div class="nl-blob b4"></div>
+<div class="nl-logo"><img id="logo" class='editable-area' src="{%logo%}" width="{%logo-width%}" height="{%logo-height%}" /></div>
+<div class="nl-title">
+<div class="t">QUOTATION</div>
+<div class="a">عرض سعر</div>
+<div class="s">Smart home solutions</div>
+</div>
+</div>
+
+<table class="nl-head" width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
+<td width="52%"><div id="business_info" class='editable-area'>{%business_info%}</div></td>
+<td width="48%" align="right">
+<table id="invoice_basics" border="0" cellspacing="0" cellpadding="0" align="right">
+<tr>
+<td class="nl-num"><strong class="editable-area" id="label_invoice_no">{%label_invoice_no%}</strong><span class="nl-val">{%invoice_number%}</span></td>
+<td class="nl-gap"></td>
+<td class="nl-num"><strong class="editable-area" id="label_date">{%label_date%}</strong><span class="nl-val">{%invoice_date%}</span></td>
+</tr>
+<tr {%refund_invoice_number_condition%}>
+<td colspan="3" class="nl-num"><strong class="editable-area" id="refund_label_invoice_no">{%refund_invoice_no_title%}</strong><span class="nl-val">{%refund_invoice_number%}</span></td>
+</tr>
+</table>
+<div style="clear:both"></div>
+<div class="qr-code"><!--qr_code--></div>
+</td>
+</tr></table>
+
+<table class="nl-meta" width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
+<td width="60%" class="nl-bill">
+<strong id="field1" class='editable-area'>{%field1%}</strong>
+<div id="client_info" class='editable-area'>{%client_info%}</div>
+<div id="shipping_options" style="display:none;">
+<strong id="label_ship" class='editable-area'>{%label_ship%}</strong>
+<div id="ship_info" class='editable-area'>{%ship_info%}</div>
+</div>
+</td>
+<td width="40%" align="right">
+<custom_field id="custom_fields" class='editable-area' border="0" cellspacing="0" cellpadding="0">
+{%custom_fields%}
+</custom_field>
+</td>
+</tr></table>
+
+<table class="nl-why" width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
+<td><b>24</b><span>Months warranty</span><i>Manufacturing defects, from final handover</i></td>
+<td><b>12</b><span>Months free service</span><i>Installation &amp; programming maintenance</i></td>
+<td><b>OTA</b><span>Free updates</span><i>Devices update automatically from the server</i></td>
+<td><b>100%</b><span>Data privacy</span><i>Your settings and data stay confidential</i></td>
+<td><b>Remote</b><span>Remote support</span><i>Most issues fixed online, only with your approval &mdash; no waiting for a visit</i></td>
+</tr></table>
+
+<div id="items-list">
+{%items_list%}
+</div>
+
+<div class="nl-svcs">
+<div class="nl-h">Professional services<span class="ar">الخدمات</span></div>
+<div class="nl-card cp"><table width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
+<td class="l"><div class="bb"></div>
+<div class="n">01</div>
+<div class="tt">Commissioning, Programming &amp; Installation</div>
+<div class="ar">التركيب والبرمجة والتشغيل</div>
+<div class="nl-pill free">Complimentary</div><div class="nl-pill paid">Professional service</div>
+</td>
+<td class="r">
+Your smart home is installed, configured and tested end to end so every system works as designed.
+<ul>
+<li>Installation verification and device configuration</li>
+<li>Programming of scenes, schedules and integrations</li>
+<li>Functional and performance testing on site</li>
+<li>Handover with documentation and a walkthrough of the system</li>
+</ul>
+<div class="f">Installation &amp; programming maintenance is free for 12 months. Civil works are not included.</div>
+</td>
+</tr></table></div>
+<div class="nl-card dw"><table width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
+<td class="l"><div class="bb"></div>
+<div class="n">02</div>
+<div class="tt">Detailed Shop Drawings</div>
+<div class="ar">المخططات التنفيذية التفصيلية</div>
+<div class="nl-pill free">Complimentary</div><div class="nl-pill paid">Professional service</div>
+</td>
+<td class="r">
+Execution drawings that detail the smart system distribution throughout your plan.
+<ul>
+<li>Location of every smart device on the plan</li>
+<li>System distribution clear to your site team</li>
+<li>Prepared before installation starts</li>
+</ul>
+</td>
+</tr></table></div>
+</div>
+
+<div class="notes-block">
+<div class="editable-area" id="footer">{%footer%}</div>
+</div>
+
+<div class="nl-terms-block">
+<div class="nl-h">Quotation notes<span class="ar">ملاحظات العرض</span></div>
+<table class="nl-terms" width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
+<td class="nl-col" width="49%"><ol>
+<li>This quotation is valid for <b>14 days</b> from its issue date.</li>
+<li><b>Scope:</b> prices cover the supply, installation and programming of the smart home devices listed. Civil works (wire pulling, breaking, electrical extensions) are not included; scaffolding or special equipment, if needed, is provided by the client.</li>
+<li>The full contract terms, payment schedule and warranty details are issued when the contract is signed.</li>
+</ol></td>
+<td width="2%"></td>
+<td class="nl-col ar" width="49%" dir="rtl"><ol>
+<li>العرض المالي صالح لمدة <b>14 يوماً</b> من تاريخ إصداره.</li>
+<li><b>نطاق العمل:</b> تشمل الأسعار توريد وتركيب وبرمجة أجهزة المنزل الذكي المدرجة في العرض، ولا تشمل الأعمال المدنية (سحب الأسلاك، التكسير، تمديد الكهرباء)، ويتكفل العميل بالسقالات أو المعدات الخاصة عند الحاجة.</li>
+<li>تصدر شروط العقد الكاملة وجدول الدفعات وتفاصيل الضمان عند توقيع العقد.</li>
+</ol></td>
+</tr></table>
+<table class="nl-sign" width="100%" border="0" cellspacing="0" cellpadding="0"><tr>
+<td width="44%">Client approval &amp; signature</td>
+<td width="12%" class="g"></td>
+<td width="44%">For NEO LIFE</td>
+</tr></table>
+</div>
+
+<div class="nl-foot" id="nl-foot">NEO LIFE &middot; smart home solutions<span id="nl-foot-br"></span> &middot; neolife.om</div>
+</div>
+{%html_sticky_footer%}
+</div>
+<script type="text/javascript">
+try{ eval(
+'(function(){\ntry{\nvar root=document.documentElement;\nvar fx=[\'client_info\',\'business_info\'];\nfor(var fi=0;fi\x3cfx.length;fi++){ var ci=document.getElementById(fx[fi]); if(ci \x26\x26 /\x26lt;\\/?(b|br|strong|p|div|span)/i.test(ci.innerHTML)){ ci.innerHTML=ci.innerHTML.replace(/\x26lt;/g,\'\x3c\').replace(/\x26gt;/g,\'\x3e\'); } }\n\n/* per-document contract edits written in the invoice notes:\n   "حذف: 5, 6" / "delete: 5-7"  -\x3e removes those clauses (both languages), list renumbers itself\n   "+ text"  or "+ AR: text"     -\x3e adds an Arabic clause;  "+ EN: text" -\x3e adds an English clause\n   command lines are never printed */\ntry{\nvar fb=document.getElementById(\'footer\');\nif(fb){\nvar tmp=document.createElement(\'div\');\nvar parts=fb.innerHTML.split(/\x3cbr\\s*\\/?\x3e|\x3c\\/p\x3e|\x3c\\/div\x3e|\x3c\\/li\x3e/i);\nvar keep=[], del=[], addAr=[], addEn=[];\nfor(var '+
+'pi=0;pi\x3cparts.length;pi++){\ntmp.innerHTML=parts[pi];\nvar tx=String(tmp.textContent||tmp.innerText||\'\').replace(/ /g,\' \').replace(/^\\s+|\\s+$/g,\'\');\nif(!tx){ continue; }\nvar dm=tx.match(/^(حذف|delete|remove)\\s*[:：]?\\s*([\\d\\s,،و\\-]+)$/i);\nvar em=tx.match(/^\\+\\s*(EN|english)\\s*[:：]\\s*([\\s\\S]+)$/i);\nvar am=tx.match(/^\\+\\s*(?:(?:AR|عربي)\\s*[:：])?\\s*([\\s\\S]+)$/i);\nif(dm){\nvar nums=dm[2].split(/[\\s,،و]+/);\nfor(var ni=0;ni\x3cnums.length;ni++){\nvar rg=nums[ni].match(/^(\\d+)\\-(\\d+)$/);\nif(rg){ for(var r=parseInt(rg[1],10);r\x3c=parseInt(rg[2],10);r++){ del.push(r); } }\nelse if(/^\\d+$/.test(nums[ni])){ del.push(parseInt(nums[ni],10)); }\n}\n}\nelse if(em){ addEn.push(em[2]); }\nelse if(am){ addAr.push(am[1]); }\nelse { keep.push(parts[pi]); }\n}\nfb.innerHTML=keep.join(\'\x3cbr\x3e\');\nif(!keep.length){ var nb=fb.parentNode; if(nb){ nb.style.display=\'n'+
+'one\'; } }\nvar cols=document.querySelectorAll(\'.nl-terms-block .nl-col\');\nfor(var ci2=0;ci2\x3ccols.length;ci2++){\nvar ol=cols[ci2].getElementsByTagName(\'ol\')[0]; if(!ol){ continue; }\nvar lis=[], ch=ol.children;\nfor(var li=0;li\x3cch.length;li++){ if(ch[li].tagName===\'LI\'){ lis.push(ch[li]); } }\nfor(var di=0;di\x3cdel.length;di++){ var it=lis[del[di]-1]; if(it \x26\x26 it.parentNode){ it.parentNode.removeChild(it); } }\nvar isAr=/(^|\\s)ar(\\s|$)/.test(cols[ci2].className);\nvar adds=isAr?addAr:addEn;\nfor(var ai=0;ai\x3cadds.length;ai++){ var nl=document.createElement(\'li\'); nl.className=\'nl-added\'; nl.appendChild(document.createTextNode(adds[ai])); ol.appendChild(nl); }\n}\n}\n}catch(e2){}\ntry{\nvar bi=document.getElementById(\'business_info\'), fs=document.getElementById(\'nl-foot-br\');\nif(bi \x26\x26 fs){\nvar bp=String(bi.innerHTML||\'\').replace(/\x26lt;/g,\'\x3c'+
+'\').replace(/\x26gt;/g,\'\x3e\').split(/\x3cbr\\s*\\/?\x3e|\x3c\\/p\x3e|\x3c\\/div\x3e/i), out=[];\nvar tmp2=document.createElement(\'div\');\nfor(var bq=1;bq\x3cbp.length;bq++){ tmp2.innerHTML=bp[bq]; var tx2=String(tmp2.textContent||tmp2.innerText||\'\').replace(/\\s+/g,\' \').replace(/^\\s+|\\s+$/g,\'\');\nif(tx2 \x26\x26 !/prepared|\\{\x25|sconnect|^\\d+(\\.\\d+)+$/i.test(tx2) \x26\x26 !/^(CR|VAT|TRN)\\b/i.test(tx2)){ out.push(tx2.replace(/^(CR|VAT)[^·]*·\\s*/i,\'\')); } }\nif(out.length){ fs.textContent=\' · \'+out.join(\' · \'); }\n}\n}catch(e4){}\nvar t=document.getElementById(\'listing_table\'); if(!t){ return; }\ntry{\nvar trs=t.getElementsByTagName(\'tr\');\nfor(var q=0;q\x3ctrs.length;q++){\nvar c4=null,c2=null,cs=trs[q].children;\nfor(var z=0;z\x3ccs.length;z++){ var cn=\' \'+cs[z].className+\' \'; if(cn.indexOf(\' col-4 \')\x3e-1){ c4=cs[z]; } if(cn.indexOf(\' col-2 \')\x3e-'+
+'1){ c2=cs[z]; } }\nif(c2 \x26\x26 c2.tagName===\'TD\'){\nvar h2=c2.innerHTML, mk=h2.search(/(?:^|\x3cbr\\s*\\/?\x3e|\\n|\\r|\x3cp\x3e|\x3cdiv\x3e)\\s*AR\\s*[:：]/i);\nif(mk\x3e-1){\nvar en2=h2.slice(0,mk).replace(/(\\s|\x3cbr\\s*\\/?\x3e)+$/i,\'\');\nvar ar2=h2.slice(mk).replace(/^(?:\x3cbr\\s*\\/?\x3e|\\n|\\r|\x3cp\x3e|\x3cdiv\x3e|\\s)*AR\\s*[:：]\\s*/i,\'\');\nc2.innerHTML=en2+\'\x3cdiv class="nl-desc-ar"\x3e\'+ar2+\'\x3c/div\x3e\';\n}\n}\nif(!c4){ continue; }\nc4.style.display=\'none\';\nvar at=String(c4.textContent||c4.innerText||\'\').replace(/^\\s+|\\s+$/g,\'\');\nif(c2 \x26\x26 at \x26\x26 c4.tagName===\'TD\'){ var dv=document.createElement(\'div\'); dv.className=\'nl-desc-ar\'; dv.innerHTML=c4.innerHTML; c2.appendChild(dv); }\n}\n}catch(e3){}\n\nvar rows=t.getElementsByTagName(\'tr\');\nfunction txt(el){ return String(el ? (el.textContent||el.innerText||\'\') : \'\').replace(/\\s+/'+
+'g,\' \').replace(/^\\s+|\\s+$/g,\'\'); }\nfunction cell(tr,cls){ var tds=tr.getElementsByTagName(\'td\'); for(var k=0;k\x3ctds.length;k++){ if((\' \'+tds[k].className+\' \').indexOf(\' \'+cls+\' \')\x3e-1){ return tds[k]; } } return null; }\nfor(var i=0;i\x3crows.length;i++){\nvar tr=rows[i]; if(!/dynamic_(odd|even)/.test(tr.className)){ continue; }\nvar c1=cell(tr,\'col-1\'); if(!c1){ continue; }\nvar name=txt(c1).toUpperCase();\nvar kind=\'\';\nif(/SHOP\\s*DRAWING|DRAWINGS|DESIGN/.test(name)){ kind=\'dw\'; }\nelse if(/COMMISSION|PROGRAMMING|INSTALLATION/.test(name)){ kind=\'cp\'; }\nelse if(/SERVICE|SUPPORT\\s*PACKAGE|MAINTENANCE|SITE\\s*VISIT/.test(name)){ kind=\'other\'; }\nif(!kind){ continue; }\nvar tds=tr.getElementsByTagName(\'td\'), last=tds[tds.length-1], free=false;\nvar amt=parseFloat(txt(cell(tr,\'col-11\')||last).replace(/[^\\d.]/g,\'\'));\nif(!isNaN(amt) \x26\x26 amt===0){'+
+' free=true; }\nif(/100\\s*\x25/.test(txt(tr))){ free=true; }\ntr.className+=\' nl-svc\'+(free?\' nl-free\':\'\');\nvar tag=document.createElement(\'span\'); tag.className=\'nl-tag-wrap\';\ntag.innerHTML=\'\x3cspan class="nl-tag"\x3e\'+(free?\'Included\':\'Service\')+\'\x3c/span\x3e\';\nc1.insertBefore(tag,c1.firstChild);\nif(free){ var sub=cell(tr,\'col-11\')||last; var fp=document.createElement(\'span\'); fp.className=\'nl-freepill\'; fp.innerHTML=\'FREE\'; sub.appendChild(fp); }\nif(kind!==\'other\'){ root.className+=\' has-\'+kind+\' \'+kind+(free?\'-free\':\'-paid\'); }\n}\n}catch(e){}\n})();'
+); }catch(e){}
+</script>
+</body>
+</html>
