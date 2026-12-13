@@ -2254,9 +2254,29 @@
   // spliced into these rows) copy-paste note per bundle device — enclosure name included, so the
   // full assembly is described — is returned via the result's `.bundleNotes`, for the export modal
   // to offer on its own.
+  // A "camera" line, for positioning CAMERA_ACCESSORIES_DAFTRA_CODE directly beneath the cameras:
+  // any code that sits in a Customize system whose label mentions "camera" (Outdoor Camera 4MP,
+  // Indoor Camera 4MP, OUTDOOR CAMERA, ...), or — for a camera not filed under any such system —
+  // whose own catalog name says camera.
+  const CAMERA_LABEL_RE = /camera|كامير/i;
+  function cameraCodeSet() {
+    const set = new Set();
+    for (const g of ((systemsData && systemsData.groups) || [])) {
+      for (const s of (g.systems || [])) {
+        if (CAMERA_LABEL_RE.test(s.label_ar || '')) (s.codes || []).forEach(c => set.add(c));
+      }
+    }
+    return set;
+  }
+  function isCameraCode(code, camSet) {
+    if (camSet.has(code)) return true;
+    const c = catalogByCode[code];
+    return !!(c && /\bcamera\b|كامير/i.test(c.name || ''));
+  }
   function quotationRows() {
     const parents = groupPlacementsByParent();
     const bundleSet = bundleAccessoryCodeSet();
+    const camSet = cameraCodeSet();
     const sortByOrder = (a, b) => {
       const ka = systemOrderKey(a), kb = systemOrderKey(b);
       return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2];
@@ -2272,6 +2292,7 @@
     const bundleNotes = [];
     let bundleAccessoriesTotal = 0;
     let lightingDone = false, securityDone = false, lastGi = null;
+    let afterCamerasIdx = -1; // rows index right after the last camera line (and its own accessories)
     codes.forEach(code => {
       const gi = systemOrderKey(code)[0];
       if (hasLighting && !lightingDone && lastGi === lightingGi && gi !== lightingGi) {
@@ -2295,15 +2316,23 @@
       Object.keys(g.normalAcc).sort(sortByOrder).forEach(accCode => {
         rows.push({ code: accCode, qty: g.normalAcc[accCode], price: '' });
       });
+      if (!bundleSet.has(code) && isCameraCode(code, camSet)) afterCamerasIdx = rows.length;
       lastGi = gi;
     });
     if (hasLighting && !lightingDone) rows.push(commissioningRow(commissioningPrices.lighting));
     if (hasSecurity && !securityDone) rows.push(commissioningRow(commissioningPrices.security));
+    // The lumped enclosure line belongs with the camera system: directly under the last camera
+    // line (so before the security COMMISSIONING line too). Only a project with no cameras at
+    // all keeps it at the end, just above the shop-drawings line.
+    let bundleLineUnderCameras = false;
     if (bundleAccessoriesTotal > 0) {
-      rows.push({ code: CAMERA_ACCESSORIES_DAFTRA_CODE, qty: 1, price: String(Math.round(bundleAccessoriesTotal * 100) / 100) });
+      const line = { code: CAMERA_ACCESSORIES_DAFTRA_CODE, qty: 1, price: String(Math.round(bundleAccessoriesTotal * 100) / 100) };
+      if (afterCamerasIdx !== -1) { rows.splice(afterCamerasIdx, 0, line); bundleLineUnderCameras = true; }
+      else rows.push(line);
     }
     rows.push({ code: SHOP_DRAWINGS_CODE, qty: 1, price: '200' });
     rows.bundleNotes = bundleNotes;
+    rows.bundleLineUnderCameras = bundleLineUnderCameras;
     return rows;
   }
   function csvText() {
@@ -2313,12 +2342,12 @@
   // "Copy" action, kept entirely separate from the pasteable CSV text above (never spliced into
   // one of its rows): the engineer copies a note on its own, when needed, to paste alongside that
   // item's line in Daftra (e.g. into its description/notes field).
-  function renderCsvBundleNotes(notes) {
+  function renderCsvBundleNotes(notes, underCameras) {
     const wrap = $('#csvBundleNotes');
     if (!wrap) return;
     if (!notes || !notes.length) { wrap.innerHTML = ''; wrap.classList.add('hidden'); return; }
     wrap.classList.remove('hidden');
-    wrap.innerHTML = `<div class="sub" style="margin:12px 0 6px">منظومات مُدمجة بالكامل (الكابينة + ملحقاتها) ضمن بند "${CAMERA_ACCESSORIES_DAFTRA_CODE}" في آخر الكوتيشن — انسخ كل ملخص على حدة عند الحاجة</div>` +
+    wrap.innerHTML = `<div class="sub" style="margin:12px 0 6px">منظومات مُدمجة بالكامل (الكابينة + ملحقاتها) ضمن بند "${CAMERA_ACCESSORIES_DAFTRA_CODE}" ${underCameras ? 'أسفل الكاميرات مباشرة' : 'في آخر الكوتيشن'} — انسخ كل ملخص على حدة عند الحاجة</div>` +
       notes.map((n, i) => `
         <div class="csv-bundle-note" data-i="${i}">
           <div class="csv-bundle-note-head"><b>${escapeHtml(n.name)}</b></div>
@@ -2336,7 +2365,7 @@
   function openCsv() {
     const rows = quotationRows();
     $('#csvOut').value = rows.map(r => `${r.code}\t${r.qty}\t${r.price}`).join('\n');
-    renderCsvBundleNotes(rows.bundleNotes);
+    renderCsvBundleNotes(rows.bundleNotes, rows.bundleLineUnderCameras);
     $('#csvOverlay').classList.remove('hidden');
   }
 
