@@ -2230,7 +2230,13 @@
       r.zoneName = null; // highlight every placement of it on that floor, in any room
       return r;
     });
-    return rows.sort((a, b) => (a.c?.name || a.code).localeCompare(b.c?.name || b.code));
+    // Same order as the Customize screen (and the quotation): group, then system, then the
+    // product's place inside its system; anything not filed under a system goes last, by name.
+    return rows.sort((a, b) => {
+      const ka = systemOrderKey(a.code), kb = systemOrderKey(b.code);
+      for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] < kb[i] ? -1 : 1;
+      return (a.c?.name || a.code).localeCompare(b.c?.name || b.code);
+    });
   }
   function renderLegendBody() {
     const rows = legendRowsFor(legendActiveTab);
@@ -2241,7 +2247,34 @@
     const table = el('table', 'legend');
     table.innerHTML = `<thead><tr><th>Symbol</th><th>Photo</th><th>Product</th><th>Qty</th></tr></thead>`;
     const tbody = el('tbody');
-    rows.forEach(r => {
+    // In the combined tab the fixed quotation lines sit where the quotation puts them: each
+    // COMMISSIONING line right after the last product of its own system group (lighting &
+    // control / security & networks), SHOP DRAWINGS at the very end.
+    const lightingGi = groupIndexByLabelAr('التحكم والإضاءة');
+    const securityGi = groupIndexByLabelAr('الأمن والشبكات');
+    const fixedRow = (label, note, priceInline) => {
+      const tr = el('tr', 'legend-row legend-fixed-row');
+      tr.innerHTML = `
+        <td class="symcell"><i class="fa-solid fa-thumbtack"></i></td>
+        <td></td>
+        <td><b>${escapeHtml(label)}</b><div style="font-size:11px;color:var(--ink-2)">${escapeHtml(note)}</div>${priceInline}</td>
+        <td><b>1</b></td>`;
+      tbody.appendChild(tr);
+      return tr;
+    };
+    const commissioningRow = (key, note) => {
+      const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', note,
+        `<div class="fixedrow-price">السعر: <input type="text" class="commissioning-price-input" data-key="${key}" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices[key] || '')}"></div>`);
+      tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
+        commissioningPrices[key] = e.target.value;
+        scheduleDraftSave();
+      });
+    };
+    const groupOf = (r) => systemOrderKey(r.code)[0];
+    const lastIdxOf = (gi) => { let k = -1; rows.forEach((r, i) => { if (gi !== -1 && groupOf(r) === gi) k = i; }); return k; };
+    const lightingLast = isAll ? lastIdxOf(lightingGi) : -1;
+    const securityLast = isAll ? lastIdxOf(securityGi) : -1;
+    rows.forEach((r, i) => {
       const name = r.c ? r.c.name : r.code;
       const type = markerTypeForCode(r.code, name);
       const tr = el('tr', 'legend-row');
@@ -2253,44 +2286,10 @@
         <td><b>${r.qty}</b>${r.accessoriesQty ? `<span class="legend-acc-badge">+${r.accessoriesQty} accessories</span>` : ''}</td>`;
       tr.addEventListener('click', () => highlightLegendRow(r.floorId, r.code, r.zoneName));
       tbody.appendChild(tr);
+      if (i === lightingLast) commissioningRow('lighting', 'تركيب وبرمجة نظام التحكم والإضاءة');
+      if (i === securityLast) commissioningRow('security', 'تركيب وبرمجة نظام الأمن والشبكات');
     });
-    // Fixed quotation lines — not placements, so they're appended here rather than mixed into the
-    // sortable rows above; only shown in the combined "All Floors" tab, matching the CSV export.
-    // The price (there's no dedicated column for it) sits as a small inline field under the name.
-    if (isAll) {
-      const totals = aggregateAllFloors();
-      const lightingGi = groupIndexByLabelAr('التحكم والإضاءة');
-      const securityGi = groupIndexByLabelAr('الأمن والشبكات');
-      const hasLighting = lightingGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === lightingGi);
-      const hasSecurity = securityGi !== -1 && Object.keys(totals).some(c => systemOrderKey(c)[0] === securityGi);
-      const fixedRow = (label, note, priceInline) => {
-        const tr = el('tr', 'legend-row legend-fixed-row');
-        tr.innerHTML = `
-          <td class="symcell"><i class="fa-solid fa-thumbtack"></i></td>
-          <td></td>
-          <td><b>${escapeHtml(label)}</b><div style="font-size:11px;color:var(--ink-2)">${escapeHtml(note)}</div>${priceInline}</td>
-          <td><b>1</b></td>`;
-        tbody.appendChild(tr);
-        return tr;
-      };
-      if (hasLighting) {
-        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام التحكم والإضاءة',
-          `<div class="fixedrow-price">السعر: <input type="text" class="commissioning-price-input" data-key="lighting" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.lighting || '')}"></div>`);
-        tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
-          commissioningPrices.lighting = e.target.value;
-          scheduleDraftSave();
-        });
-      }
-      if (hasSecurity) {
-        const tr = fixedRow('COMMISSIONING - PROGRAMMING - INSTALLATION', 'بعد نظام الأمن والشبكات',
-          `<div class="fixedrow-price">السعر: <input type="text" class="commissioning-price-input" data-key="security" placeholder="سعر المهندس" value="${escapeHtml(commissioningPrices.security || '')}"></div>`);
-        tr.querySelector('.commissioning-price-input').addEventListener('input', (e) => {
-          commissioningPrices.security = e.target.value;
-          scheduleDraftSave();
-        });
-      }
-      fixedRow('DETAILED SHOP DRAWINGS', 'بند إجباري — آخر القائمة', `<div class="fixedrow-price">السعر: 200 <span style="opacity:.7">(خصم 100%)</span></div>`);
-    }
+    if (isAll) fixedRow('DETAILED SHOP DRAWINGS', 'بند إجباري — آخر القائمة', `<div class="fixedrow-price">السعر: 200 <span style="opacity:.7">(خصم 100%)</span></div>`);
     table.appendChild(tbody);
     body.appendChild(table);
   }
