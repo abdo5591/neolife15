@@ -2199,26 +2199,38 @@
     });
     return Object.values(totals);
   }
-  // Per-floor tab: location is just the room name ("-" if none) — the floor is already the
-  // section/tab. Combined "All Floors" tab: location spells out the floor too, since rows from
-  // different floors are mixed together there.
+  // One row per product: the same product is one line with its total quantity, however many
+  // rooms (zones) — and, in the combined "All Floors" tab, however many floors — it was placed in.
+  // (It used to be one row per product per room, which looked like duplicate lines on screen
+  // since the room isn't a column there.) The rooms/floors it appears in are kept in `location`
+  // for the printed legend's Location column.
   function legendRowsFor(tabId) {
-    const rows = [];
-    if (tabId === 'all') {
-      floors.forEach(f => {
-        aggregateFloorByZoneRows(f).forEach(r => {
-          rows.push({ code: r.code, qty: r.qty, accessoriesQty: r.accessoriesQty, location: `${f.name} — ${r.zoneName || '-'}`, c: catalogByCode[r.code], floorId: f.id, zoneName: r.zoneName });
-        });
+    const isAll = tabId === 'all';
+    const srcFloors = isAll ? floors : floors.filter(f => f.id === tabId);
+    const byCode = new Map();
+    srcFloors.forEach(f => {
+      aggregateFloorByZoneRows(f).forEach(r => {
+        let row = byCode.get(r.code);
+        if (!row) {
+          row = { code: r.code, qty: 0, accessoriesQty: 0, c: catalogByCode[r.code], floorIds: [], places: [] };
+          byCode.set(r.code, row);
+        }
+        row.qty += r.qty;
+        row.accessoriesQty += r.accessoriesQty;
+        if (!row.floorIds.includes(f.id)) row.floorIds.push(f.id);
+        const place = isAll ? (r.zoneName ? `${f.name} — ${r.zoneName}` : f.name) : (r.zoneName || '-');
+        if (!row.places.includes(place)) row.places.push(place);
       });
-    } else {
-      const floor = floors.find(f => f.id === tabId);
-      if (floor) {
-        aggregateFloorByZoneRows(floor).forEach(r => {
-          rows.push({ code: r.code, qty: r.qty, accessoriesQty: r.accessoriesQty, location: r.zoneName || '-', c: catalogByCode[r.code], floorId: floor.id, zoneName: r.zoneName });
-        });
-      }
-    }
-    return rows.sort((a, b) => (a.c?.name || a.code).localeCompare(b.c?.name || b.code) || a.location.localeCompare(b.location));
+    });
+    const rows = Array.from(byCode.values()).map(r => {
+      // the floor a click jumps to: the one on screen if the product is there, else the first
+      r.floorId = r.floorIds.includes(currentFloorId) ? currentFloorId : r.floorIds[0];
+      const named = r.places.filter(p => p !== '-');
+      r.location = (named.length ? named : r.places).join('، ');
+      r.zoneName = null; // highlight every placement of it on that floor, in any room
+      return r;
+    });
+    return rows.sort((a, b) => (a.c?.name || a.code).localeCompare(b.c?.name || b.code));
   }
   function renderLegendBody() {
     const rows = legendRowsFor(legendActiveTab);
@@ -2312,7 +2324,9 @@
     const floor = floors.find(f => f.id === floorId);
     if (!floor) return;
     if (currentFloorId !== floorId) await switchFloor(floorId);
-    const matches = floor.placements.filter(p => p.code === code && (zoneForPoint(floor, p.x, p.y)?.name || '') === (zoneName || ''));
+    // zoneName null = every placement of this product on the floor, whatever room it is in
+    const matches = floor.placements.filter(p => p.code === code &&
+      (zoneName == null || (zoneForPoint(floor, p.x, p.y)?.name || '') === zoneName));
     if (!matches.length) return;
     // Zoom in on the matching marker(s) and centre them in the part of the plan the legend panel
     // does NOT cover. The panel floats over the stage (docked left by default, but it can be
