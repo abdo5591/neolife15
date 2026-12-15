@@ -253,6 +253,21 @@
   .savestatus.error{color:var(--danger)}
   @keyframes spin{to{transform:rotate(360deg)}}
 
+  /* Read-only account (AUTH_VIEWERS in auth.php): every editing control is hidden. The server
+     refuses writes from such an account anyway — this only keeps the page from offering them. */
+  body.readonly #btnSaveProject, body.readonly #btnNewProject, body.readonly #btnCustomize,
+  body.readonly #btnExportCsv, body.readonly #btnEmptyUpload, body.readonly #addFloorTab,
+  body.readonly #btnDownloadLocal,
+  body.readonly .floortab .closeTab, body.readonly .floortab .renameTab,
+  body.readonly #btnDelete, body.readonly #btnReplace, body.readonly #btnAddAccessory,
+  body.readonly #qtyMinus, body.readonly #qtyPlus, body.readonly .accMinus, body.readonly .accPlus,
+  body.readonly .removeAcc, body.readonly .zonetool, body.readonly .price-edit-btn i{display:none !important}
+  body.readonly .price-edit-btn{cursor:default;pointer-events:none}
+  body.readonly .price-edit-btn.edited::before{display:none}
+  body.readonly .commissioning-price-input{pointer-events:none;background:transparent;border-color:transparent}
+  body.readonly .catItem{cursor:default}
+  body.readonly #userChip::after{content:"عرض فقط";margin-inline-start:8px;font-size:10.5px;background:#f59e0b;color:#111;border-radius:10px;padding:1px 7px;font-weight:700}
+
   /* A price that can be edited: looks like the price it replaces, shows a pen on hover, and a
      dot when it has been corrected by hand (see priceButton() in app.js) */
   .price-edit-btn{border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;padding:2px 4px;margin:-2px -4px;border-radius:6px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
@@ -308,6 +323,31 @@
   .pdfpicker-page:hover{border-color:#94a3b8}
   .pdfpicker-page.checked{border-color:var(--accent);background:#eff6ff}
   .pdfpicker-page canvas{width:100%;display:block;border-radius:5px;background:#f8fafc;border:1px solid var(--border)}
+  .pdfpicker-page .pthumb{position:relative}
+  .pdfpicker-page .pparts{position:absolute;inset:0;pointer-events:none}
+  .pdfpicker-page .ppart{position:absolute;border:2px solid #f59e0b;background:rgba(245,158,11,.12);border-radius:3px}
+  .pdfpicker-page .ppart span{position:absolute;top:2px;left:2px;background:#f59e0b;color:#111;font-size:10px;font-weight:700;border-radius:4px;padding:0 4px}
+  .pdfpicker-page .ptools{position:absolute;top:8px;right:8px;display:flex;gap:4px;z-index:2;opacity:.85}
+  .pdfpicker-page:hover .ptools{opacity:1}
+  .pdfpicker-page .ptool{width:26px;height:26px;border-radius:7px;border:1px solid var(--border);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--ink)}
+  .pdfpicker-page .ptool:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pdfpicker-page.split{border-color:#f59e0b}
+  .split-modal{width:1100px;max-width:96vw}
+  .split-layout{display:flex;gap:14px;margin:10px 0 4px;min-height:0}
+  #splitStageWrap{flex:1;min-width:0;display:flex;justify-content:center;align-items:flex-start;background:#f1f5f9;border-radius:10px;padding:2px;overflow:auto;max-height:66vh}
+  #splitStage{position:relative;cursor:crosshair;user-select:none;line-height:0}
+  #splitCanvas{display:block;background:#fff}
+  #splitBoxes{position:absolute;inset:0;pointer-events:none}
+  #splitBoxes .sbox{position:absolute;border:2px solid #f59e0b;background:rgba(245,158,11,.14)}
+  #splitBoxes .sbox.drawing{border-style:dashed;border-color:var(--accent);background:rgba(37,99,235,.10)}
+  #splitBoxes .sbox span{position:absolute;top:4px;left:4px;background:#f59e0b;color:#111;font:700 12px/1 sans-serif;border-radius:5px;padding:3px 6px}
+  .split-side{flex:0 0 260px;direction:rtl}
+  .split-row{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .split-row .snum{flex:0 0 22px;height:22px;border-radius:6px;background:#f59e0b;color:#111;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center}
+  .split-row input{flex:1;min-width:0;padding:7px 9px;border:1px solid var(--border);border-radius:7px;font:inherit;font-size:13px}
+  .split-row button{border:0;background:transparent;color:var(--danger);cursor:pointer;padding:4px}
+  .split-empty{color:var(--ink-2);font-size:13px;line-height:1.6;padding:10px;border:1px dashed var(--border);border-radius:8px}
+  body.readonly #rotateFloor{display:none}
   .pdfpicker-page .pname{font-size:11px;margin-top:6px;color:var(--ink-2)}
   .pdfpicker-page .pcheck{position:absolute;top:10px;left:10px;width:18px;height:18px;border-radius:5px;background:#fff;border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:10.5px;color:transparent}
   .pdfpicker-page.checked .pcheck{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -467,7 +507,8 @@
   .zone-vertex:hover{fill:#dbeafe}
 </style>
 </head>
-<body>
+<body class="<?= auth_is_viewer() ? 'readonly' : '' ?>">
+<script>window.NEOLIFE_READONLY = <?= auth_is_viewer() ? 'true' : 'false' ?>;</script>
 
 <div id="topbar">
   <div class="brand">NEO LIFE <span>Plan&nbsp;Placement</span></div>
@@ -508,6 +549,7 @@
       <button id="zoomIn">+</button>
       <button id="zoomReset"><i class="fa-solid fa-expand"></i></button>
       <button id="zoomOut">−</button>
+      <button id="rotateFloor" title="تدوير الطابق 90°"><i class="fa-solid fa-rotate-right"></i></button>
     </div>
     <div id="armedBanner" class="hidden">
       <span id="armedLabel"></span>
@@ -664,6 +706,24 @@
 </div>
 
 <!-- PDF page picker modal (choose which pages/floors to import from an uploaded PDF) -->
+<!-- Split one PDF sheet into several floors (see openSplitEditor() in app.js) -->
+<div id="splitOverlay" class="overlay hidden" style="z-index:320">
+  <div class="popup bigmodal split-modal">
+    <button class="closeModal" id="closeSplit"><i class="fa-solid fa-xmark"></i></button>
+    <h2 id="splitTitle">تقسيم الصفحة</h2>
+    <div class="sub">اسحب بالماوس مستطيلًا حول كل طابق في المخطط، واكتب اسمه — كل مستطيل يصبح طابقًا مستقلًا</div>
+    <div class="split-layout">
+      <div id="splitStageWrap"><div id="splitStage"><canvas id="splitCanvas"></canvas><div id="splitBoxes"></div></div></div>
+      <div class="split-side"><div id="splitList"></div></div>
+    </div>
+    <div class="legend-actions">
+      <button class="btn primary" id="splitSave"><i class="fa-solid fa-check"></i> حفظ التقسيم</button>
+      <button class="btn ghost" id="splitClear">مسح الكل</button>
+      <button class="btn ghost" id="splitCancel">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <div id="pdfPickerOverlay" class="overlay hidden">
   <div class="popup bigmodal" style="width:760px">
     <button class="closeModal" id="closePdfPicker"><i class="fa-solid fa-xmark"></i></button>

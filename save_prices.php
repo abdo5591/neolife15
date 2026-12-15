@@ -90,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     exit;
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') prices_fail(405, 'method not allowed');
+auth_require_editor_api(); // read-only accounts can't change prices
 
 $in = json_decode((string)file_get_contents('php://input'), true);
 if (!is_array($in) || !isset($in['code']) || !is_string($in['code']) || $in['code'] === '' || strlen($in['code']) > 200) {

@@ -87,6 +87,8 @@ try {
 
 $method = $_SERVER['REQUEST_METHOD'];
 $user = auth_current_user();
+// read-only accounts may list and open projects, never save or delete
+if ($method !== 'GET') auth_require_editor_api();
 
 if ($method === 'GET') {
     $action = $_GET['action'] ?? 'list';

@@ -1,7 +1,8 @@
 <?php
 // Shared login gate for the whole NEO LIFE tool.
 //
-// Four named accounts share one password. The password itself lives nowhere
+// The named editor accounts (AUTH_USERS) share one password; read-only accounts
+// (AUTH_VIEWERS, below) each have their own. The password itself lives nowhere
 // in this codebase — only its bcrypt hash does — so it can never leak via a
 // code read, a backup, or a stray var_dump. To change the password, generate
 // a new hash locally with password_hash($newPassword, PASSWORD_DEFAULT) and
@@ -15,11 +16,27 @@ session_set_cookie_params([
 session_start();
 
 const AUTH_USERS = ['Waleed', 'Abdulrahman', 'Abed', 'Abdalla', 'ola'];
+
+// Read-only accounts (e.g. the draughtsman): each has a password of its own — never the shared
+// one, which would let them sign in under any editor's name — and can open and view projects,
+// the legend and prints, but every write is refused on the server (auth_require_editor_api()) and
+// the editing controls are hidden in the page (window.NEOLIFE_READONLY).
+// name => bcrypt hash of that account's own password
+const AUTH_VIEWERS = [
+    'M ABDUALLA' => '$2y$10$ipgPaJgxRF/RDFS.J5WXv.VAuJkvIFbTMcEwRR30RLuEV184n5gQ.',
+];
 const AUTH_PASSWORD_HASH = '$2y$10$toDt8E4ZEi.QdKxDGHeZeeG0do/ASG2pgNVYd6Vad0iEyPV1Il.Si';
 
 function auth_current_user() {
-    return (isset($_SESSION['user']) && in_array($_SESSION['user'], AUTH_USERS, true))
-        ? $_SESSION['user'] : null;
+    if (!isset($_SESSION['user']) || !is_string($_SESSION['user'])) return null;
+    $u = $_SESSION['user'];
+    return (in_array($u, AUTH_USERS, true) || array_key_exists($u, AUTH_VIEWERS)) ? $u : null;
+}
+
+// true for a read-only account (see AUTH_VIEWERS)
+function auth_is_viewer() {
+    $u = auth_current_user();
+    return $u !== null && array_key_exists($u, AUTH_VIEWERS);
 }
 
 function auth_attempt($username, $password) {
@@ -29,6 +46,16 @@ function auth_attempt($username, $password) {
     // The canonical (correctly-cased) name is what gets stored in the
     // session, so "updated_by" etc. stay consistent either way.
     $username = trim((string)$username);
+    if (!is_string($password) || $password === '') return false;
+    // read-only accounts: matched on their own password only
+    foreach (AUTH_VIEWERS as $vName => $vHash) {
+        if (strcasecmp($vName, $username) === 0) {
+            if (!password_verify($password, $vHash)) return false;
+            session_regenerate_id(true);
+            $_SESSION['user'] = $vName;
+            return true;
+        }
+    }
     $canonical = null;
     foreach (AUTH_USERS as $u) {
         if (strcasecmp($u, $username) === 0) { $canonical = $u; break; }
@@ -56,6 +83,18 @@ function auth_require_page() {
         $dest = $_SERVER['REQUEST_URI'] ?? '/';
         if (!is_string($dest) || $dest === '' || $dest[0] !== '/' || strpos($dest, '//') === 0) $dest = '/';
         header('Location: /login.php?next=' . urlencode($dest));
+        exit;
+    }
+}
+
+// For an endpoint call that changes something: a logged-in editor only. A read-only account
+// gets 403 — this is what actually enforces "view only"; hiding buttons in the page is just UX.
+function auth_require_editor_api() {
+    auth_require_api();
+    if (auth_is_viewer()) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => 'read-only account']);
         exit;
     }
 }

@@ -14,6 +14,11 @@
   // all 50MB again — which, for minutes after each deploy, also held up every other request the
   // page made (the Export preview, a Customize save) behind those downloads.
   const BUNDLES_V = 'DEV_BUNDLES';
+  // Read-only account (see AUTH_VIEWERS in auth.php): can open projects, look at every device,
+  // the legend and prints, but not change anything. The server refuses every write from such an
+  // account; this flag only hides/locks the editing controls so the page doesn't offer them.
+  const READONLY = window.NEOLIFE_READONLY === true;
+  const readonlyNotice = () => toast('حساب للعرض فقط — لا يمكن التعديل');
   const pdfAvailable = typeof pdfjsLib !== 'undefined';
   if (pdfAvailable) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -218,6 +223,7 @@
   }
   let priceEditCode = null;
   function openPriceEditor(code) {
+    if (READONLY) return;
     const c = catalogByCode[code];
     if (!c) { toast('هذا المنتج غير موجود في الكتالوج'); return; }
     priceEditCode = code;
@@ -617,6 +623,7 @@
 
   // ---------- Customize (systems) modal ----------
   async function openCustomize() {
+    if (READONLY) { readonlyNotice(); return; }
     // Never open on a config that failed to load: it would show (and could then save) an empty
     // list over the real one. Try once more first; if it still can't be fetched, stay closed.
     if (systemsLoadFailed) {
@@ -925,6 +932,7 @@
   }
 
   function armDevice(code) {
+    if (READONLY) { readonlyNotice(); return; }
     armedCode = code;
     replaceTargetPlacement = null;
     renderSidebar();
@@ -943,9 +951,42 @@
   // ---------- floors ----------
   function currentFloor() { return floors.find(f => f.id === currentFloorId); }
 
+  // A floor is one PDF page, optionally turned (floor.rotation: 0/90/180/270, added to the page's
+  // own rotation) and optionally cut down to one part of it (floor.crop: {x,y,w,h} as fractions of
+  // the TURNED page — used when one sheet holds several floors side by side). Everything that
+  // draws a floor goes through these two helpers, so the screen, the page picker and prints agree.
+  // Placements and zones are stored as fractions of the floor as shown (turned + cropped).
+  function floorGeometry(page, floor, scale) {
+    const rotation = (((page.rotate || 0) + ((floor && floor.rotation) || 0)) % 360 + 360) % 360;
+    const full = page.getViewport({ scale, rotation });
+    const c = (floor && floor.crop) || { x: 0, y: 0, w: 1, h: 1 };
+    const vp = page.getViewport({ scale, rotation, offsetX: -c.x * full.width, offsetY: -c.y * full.height });
+    return { vp, width: c.w * full.width, height: c.h * full.height };
+  }
+  async function renderFloorPage(page, floor, scale, canvas) {
+    const g = floorGeometry(page, floor, scale);
+    canvas.width = Math.max(1, Math.round(g.width));
+    canvas.height = Math.max(1, Math.round(g.height));
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: g.vp }).promise;
+    return g;
+  }
+  // Turns a floor a quarter-turn clockwise, carrying its devices, zones and crop with it.
+  function rotateFloorClockwise(floor) {
+    floor.rotation = (((floor.rotation || 0) + 90) % 360);
+    const turn = (pt) => ({ x: 1 - pt.y, y: pt.x });
+    (floor.placements || []).forEach(p => { const t = turn(p); p.x = t.x; p.y = t.y; });
+    (floor.zones || []).forEach(z => { z.shapes = (z.shapes || []).map(ring => ring.map(turn)); });
+    if (floor.crop) {
+      const c = floor.crop;
+      floor.crop = { x: 1 - (c.y + c.h), y: c.x, w: c.h, h: c.w };
+    }
+  }
+
   // ---------- undo/redo ----------
   function snapshotFloors() {
-    return JSON.stringify(floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })));
+    return JSON.stringify(floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, rotation: f.rotation || 0, crop: f.crop || null, placements: f.placements, zones: f.zones || [] })));
   }
   // Call BEFORE mutating placements/zones. Pass a snapshot taken earlier (e.g. at drag-start) when
   // the edit spans a whole drag gesture; otherwise it snapshots the current (pre-edit) state itself.
@@ -958,6 +999,7 @@
     const prevFloor = currentFloor();
     const prevSrcId = prevFloor ? prevFloor.srcId : null;
     const prevPageNum = prevFloor ? prevFloor.pageNum : null;
+    const prevGeom = prevFloor ? JSON.stringify([prevFloor.rotation || 0, prevFloor.crop || null]) : null;
     closePopup();
     disarmZone();
     selectedZoneIds = new Set();
@@ -965,7 +1007,8 @@
     floors = JSON.parse(json);
     if (!floors.find(f => f.id === currentFloorId)) currentFloorId = floors.length ? floors[0].id : null;
     const floor = currentFloor();
-    if (floor && (floor.srcId !== prevSrcId || floor.pageNum !== prevPageNum)) {
+    if (floor && (floor.srcId !== prevSrcId || floor.pageNum !== prevPageNum ||
+        JSON.stringify([floor.rotation || 0, floor.crop || null]) !== prevGeom)) {
       switchFloor(currentFloorId);
     } else {
       renderFloorTabs();
@@ -1010,6 +1053,7 @@
   // cancel or for any file that ends up with zero pages picked.
   let pdfPickerItems = null; // [{srcId, baseName, numPages, selected: Set<pageNum>}]
   async function openPdfPicker(fileList) {
+    if (READONLY) { readonlyNotice(); return; }
     const files = Array.from(fileList);
     if (!files.length) return;
     $('#pdfPickerOverlay').classList.remove('hidden');
@@ -1023,7 +1067,10 @@
       try { doc = await bytesToPdfDoc(srcId); }
       catch (e) { toast(`تعذّرت قراءة الملف "${file.name}" كـ PDF`); delete sources[srcId]; continue; }
       const baseName = file.name.replace(/\.pdf$/i, '');
-      items.push({ srcId, baseName, numPages: doc.numPages, selected: new Set(Array.from({ length: doc.numPages }, (_, i) => i + 1)) });
+      items.push({ srcId, baseName, numPages: doc.numPages, selected: new Set(Array.from({ length: doc.numPages }, (_, i) => i + 1)),
+        rot: {},    // pageNum -> extra quarter-turns in degrees (0/90/180/270)
+        parts: {}   // pageNum -> [{x,y,w,h,name}] when one sheet is split into several floors
+      });
     }
     pdfPickerItems = items;
     if (!items.length) { closePdfPicker(); return; }
@@ -1041,22 +1088,126 @@
       const doc = await bytesToPdfDoc(item.srcId);
       for (let p = 1; p <= item.numPages; p++) {
         const cell = el('div', 'pdfpicker-page' + (item.selected.has(p) ? ' checked' : ''),
-          `<div class="pcheck"><i class="fa-solid fa-check"></i></div><canvas></canvas><div class="pname">صفحة ${p}</div>`);
+          `<div class="pcheck"><i class="fa-solid fa-check"></i></div>
+           <div class="ptools">
+             <button type="button" class="ptool prot" title="تدوير 90°"><i class="fa-solid fa-rotate-right"></i></button>
+             <button type="button" class="ptool psplit" title="تقسيم الصفحة إلى أكثر من طابق"><i class="fa-solid fa-scissors"></i></button>
+           </div>
+           <div class="pthumb"><canvas></canvas><div class="pparts"></div></div>
+           <div class="pname">صفحة ${p}</div>`);
         grid.appendChild(cell);
-        cell.addEventListener('click', () => {
+        cell.addEventListener('click', (e) => {
+          if (e.target.closest('.ptool')) return;
           if (item.selected.has(p)) item.selected.delete(p); else item.selected.add(p);
           cell.classList.toggle('checked');
         });
-        doc.getPage(p).then(page => {
-          const vp1 = page.getViewport({ scale: 1 });
-          const scale = 220 / vp1.width; // thumbnail render width; canvas is then CSS-scaled to fit the grid cell
-          const vp = page.getViewport({ scale });
-          const canvas = cell.querySelector('canvas');
-          canvas.width = vp.width; canvas.height = vp.height;
-          return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-        }).catch(() => {});
+        cell.querySelector('.prot').addEventListener('click', () => {
+          item.rot[p] = ((item.rot[p] || 0) + 90) % 360;
+          // a split drawn on the old orientation no longer lines up — turn its boxes too
+          if (item.parts[p]) item.parts[p] = item.parts[p].map(c => ({ name: c.name, x: 1 - (c.y + c.h), y: c.x, w: c.h, h: c.w }));
+          drawPickerThumb(item, p, cell);
+        });
+        cell.querySelector('.psplit').addEventListener('click', () => openSplitEditor(item, p, cell));
+        drawPickerThumb(item, p, cell);
       }
     }
+  }
+  // Thumbnail of one page in the picker, turned as chosen, with the split boxes drawn over it.
+  async function drawPickerThumb(item, p, cell) {
+    try {
+      const doc = await bytesToPdfDoc(item.srcId);
+      const page = await doc.getPage(p);
+      const pseudo = { rotation: item.rot[p] || 0 };
+      const g1 = floorGeometry(page, pseudo, 1);
+      await renderFloorPage(page, pseudo, 220 / g1.width, cell.querySelector('canvas'));
+    } catch (e) { /* unreadable page: leave the blank thumbnail */ }
+    const parts = item.parts[p] || [];
+    const box = cell.querySelector('.pparts');
+    box.innerHTML = parts.map((c, i) => `<div class="ppart" style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%"><span>${i + 1}</span></div>`).join('');
+    cell.querySelector('.pname').textContent = parts.length ? `صفحة ${p} — ${parts.length} طوابق` : `صفحة ${p}`;
+    cell.classList.toggle('split', parts.length > 0);
+  }
+
+  // ---------- split one sheet into several floors ----------
+  // Shows the page large; the user drags a box around each floor drawn on it and names it. Each
+  // box becomes its own floor (cropped from the original PDF, so it stays sharp when zoomed).
+  let splitState = null; // {item, p, cell, parts:[{x,y,w,h,name}], drag}
+  async function openSplitEditor(item, p, cell) {
+    splitState = { item, p, cell, parts: (item.parts[p] || []).map(c => ({ ...c })), drag: null };
+    $('#splitOverlay').classList.remove('hidden');
+    $('#splitTitle').textContent = `تقسيم ${item.baseName} — صفحة ${p}`;
+    const canvas = $('#splitCanvas');
+    const doc = await bytesToPdfDoc(item.srcId);
+    const page = await doc.getPage(p);
+    const pseudo = { rotation: item.rot[p] || 0 };
+    const g1 = floorGeometry(page, pseudo, 1);
+    const wrap = $('#splitStageWrap');
+    const maxW = Math.max(300, wrap.clientWidth - 4), maxH = Math.max(300, window.innerHeight * 0.62);
+    const fit = Math.min(maxW / g1.width, maxH / g1.height);
+    await renderFloorPage(page, pseudo, fit * (window.devicePixelRatio || 1) * 1.5, canvas);
+    canvas.style.width = Math.round(g1.width * fit) + 'px';
+    canvas.style.height = Math.round(g1.height * fit) + 'px';
+    renderSplitParts();
+  }
+  function renderSplitParts() {
+    if (!splitState) return;
+    const layer = $('#splitBoxes');
+    layer.innerHTML = splitState.parts.map((c, i) =>
+      `<div class="sbox" style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%"><span>${i + 1}</span></div>`).join('') +
+      (splitState.drag && splitState.drag.cur ? (() => { const c = splitState.drag.cur; return `<div class="sbox drawing" style="left:${c.x * 100}%;top:${c.y * 100}%;width:${c.w * 100}%;height:${c.h * 100}%"></div>`; })() : '');
+    const list = $('#splitList');
+    if (!splitState.parts.length) {
+      list.innerHTML = '<div class="split-empty">اسحب بالماوس على المخطط لتحديد كل طابق</div>';
+      return;
+    }
+    list.innerHTML = '';
+    splitState.parts.forEach((c, i) => {
+      const row = el('div', 'split-row', `<span class="snum">${i + 1}</span><input type="text" placeholder="اسم الطابق (مثال: Ground Floor)" value="${escapeHtml(c.name || '')}"><button type="button" title="حذف"><i class="fa-solid fa-trash"></i></button>`);
+      row.querySelector('input').addEventListener('input', (e) => { c.name = e.target.value; });
+      row.querySelector('button').addEventListener('click', () => { splitState.parts.splice(i, 1); renderSplitParts(); });
+      list.appendChild(row);
+    });
+  }
+  function splitPointFromEvent(e) {
+    const r = $('#splitCanvas').getBoundingClientRect();
+    return { x: Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1), y: Math.min(Math.max((e.clientY - r.top) / r.height, 0), 1) };
+  }
+  function initSplitEditor() {
+    const stage = $('#splitStage');
+    stage.addEventListener('mousedown', (e) => {
+      if (!splitState || e.button !== 0) return;
+      e.preventDefault();
+      splitState.drag = { start: splitPointFromEvent(e), cur: null };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!splitState || !splitState.drag) return;
+      const a = splitState.drag.start, b = splitPointFromEvent(e);
+      splitState.drag.cur = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      renderSplitParts();
+    });
+    window.addEventListener('mouseup', () => {
+      if (!splitState || !splitState.drag) return;
+      const c = splitState.drag.cur;
+      splitState.drag = null;
+      if (c && c.w > 0.02 && c.h > 0.02) {
+        splitState.parts.push({ ...c, name: '' });
+        renderSplitParts();
+        const inputs = $('#splitList').querySelectorAll('input');
+        if (inputs.length) inputs[inputs.length - 1].focus();
+      } else renderSplitParts();
+    });
+    const close = () => { splitState = null; $('#splitOverlay').classList.add('hidden'); };
+    $('#splitCancel').addEventListener('click', close);
+    $('#closeSplit').addEventListener('click', close);
+    $('#splitClear').addEventListener('click', () => { if (splitState) { splitState.parts = []; renderSplitParts(); } });
+    $('#splitSave').addEventListener('click', () => {
+      if (!splitState) return;
+      const { item, p, cell, parts } = splitState;
+      if (parts.length) item.parts[p] = parts; else delete item.parts[p];
+      if (parts.length && !item.selected.has(p)) { item.selected.add(p); cell.classList.add('checked'); }
+      close();
+      drawPickerThumb(item, p, cell);
+    });
   }
   function closePdfPicker() {
     if (pdfPickerItems) pdfPickerItems.forEach(item => { delete sources[item.srcId]; }); // nothing was confirmed — discard
@@ -1071,8 +1222,19 @@
       const pages = Array.from(item.selected).sort((a, b) => a - b);
       pages.forEach(p => {
         const name = item.numPages > 1 ? `${item.baseName} — Page ${p}` : item.baseName;
-        floors.push({ id: 'f' + (++floorCounter), name, srcId: item.srcId, pageNum: p, placements: [], zones: [] });
-        added++;
+        const rotation = item.rot[p] || 0;
+        const parts = item.parts[p] || [];
+        if (parts.length) {
+          // one sheet, several floors: each box is its own floor, cropped from the page
+          parts.forEach((c, i) => {
+            floors.push({ id: 'f' + (++floorCounter), name: (c.name || '').trim() || `${name} — ${i + 1}`, srcId: item.srcId, pageNum: p,
+              rotation, crop: { x: c.x, y: c.y, w: c.w, h: c.h }, placements: [], zones: [] });
+            added++;
+          });
+        } else {
+          floors.push({ id: 'f' + (++floorCounter), name, srcId: item.srcId, pageNum: p, rotation, crop: null, placements: [], zones: [] });
+          added++;
+        }
       });
       if (!pages.length) delete sources[item.srcId]; // none of this file's pages were picked
     });
@@ -1094,6 +1256,7 @@
   // order — the order is the project's, so it carries into the legend, the proposal and prints.
   let floorDragId = null;
   function startRenameFloorTab(tab, f) {
+    if (READONLY) return;
     const name = tab.querySelector('.tabname');
     if (name.isContentEditable) return;
     tab.draggable = false;
@@ -1125,9 +1288,9 @@
     const addBtn = $('#addFloorTab');
     floors.forEach(f => {
       const tab = el('div', 'floortab' + (f.id === currentFloorId ? ' active' : ''));
-      tab.draggable = true;
+      tab.draggable = !READONLY;
       tab.dataset.floorId = f.id;
-      tab.title = 'اضغط للفتح · اضغط مرتين على الاسم لتعديله · اسحب لتغيير الترتيب';
+      tab.title = READONLY ? 'اضغط للفتح' : 'اضغط للفتح · اضغط مرتين على الاسم لتعديله · اسحب لتغيير الترتيب';
       tab.innerHTML = `<span class="tabname" spellcheck="false">${escapeHtml(f.name)}</span>` +
         `<span class="renameTab" title="تعديل الاسم"><i class="fa-solid fa-pen"></i></span>` +
         `<span class="closeTab" title="حذف الطابق"><i class="fa-solid fa-xmark"></i></span>`;
@@ -1201,17 +1364,15 @@
     if (!floor) return;
     const doc = await bytesToPdfDoc(floor.srcId);
     const page = await doc.getPage(floor.pageNum);
-    const vp1 = page.getViewport({ scale: 1 });
-    pageNaturalW = vp1.width; pageNaturalH = vp1.height;
+    const g1 = floorGeometry(page, floor, 1);
+    pageNaturalW = g1.width; pageNaturalH = g1.height;
 
-    const renderScale = 2; // crisp raster
-    const vp = page.getViewport({ scale: renderScale });
+    // crisp raster; a cropped part of a sheet is drawn finer so it stays sharp when zoomed in
+    const renderScale = Math.min(6, Math.max(2, 2 / Math.max(floor.crop ? Math.max(floor.crop.w, floor.crop.h) : 1, 0.34)));
     const canvas = $('#planCanvas');
-    canvas.width = vp.width; canvas.height = vp.height;
+    await renderFloorPage(page, floor, renderScale, canvas);
     canvas.style.width = pageNaturalW + 'px';
     canvas.style.height = pageNaturalH + 'px';
-    const ctx = canvas.getContext('2d');
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
 
     const svg = $('#markerSvg');
     svg.setAttribute('viewBox', `0 0 ${pageNaturalW} ${pageNaturalH}`);
@@ -1564,6 +1725,7 @@
   }
 
   function armZoneTool(tool, name) {
+    if (READONLY) { readonlyNotice(); return; }
     if (!currentFloor()) { toast('ارفعي مخطط أولاً'); return; }
     cancelZoneDraft();
     zoneMode = tool;
@@ -1622,6 +1784,7 @@
       poly.setAttribute('points', ring.map(p => `${p.x * pageNaturalW},${p.y * pageNaturalH}`).join(' '));
       poly.addEventListener('mousedown', (e) => {
         if (zoneMode) return; // a shape under the cursor while drawing shouldn't block placing the next point
+        if (READONLY) return;
         if (e.altKey) { e.stopPropagation(); startZoneClone(z, e); return; }
         e.stopPropagation();
         if (zoneVertexEdit && zoneVertexEdit !== z.id) zoneVertexEdit = null; // switching zones exits corner-edit on the old one
@@ -1630,7 +1793,7 @@
         zoneShapeDrag = { zone: z, startX: e.clientX, startY: e.clientY, startShapes: JSON.parse(JSON.stringify(z.shapes)), moved: false, historySnap: snapshotFloors() };
       });
       poly.addEventListener('dblclick', (e) => {
-        if (zoneMode) return;
+        if (zoneMode || READONLY) return;
         e.stopPropagation();
         zoneVertexEdit = z.id;
         renderZones();
@@ -2418,13 +2581,12 @@
   async function renderFloorToImageDataUrl(floor, targetLongSidePx) {
     const doc = await bytesToPdfDoc(floor.srcId);
     const page = await doc.getPage(floor.pageNum);
-    const vp1 = page.getViewport({ scale: 1 });
-    const scale = targetLongSidePx / Math.max(vp1.width, vp1.height);
-    const vp = page.getViewport({ scale });
+    const g1 = floorGeometry(page, floor, 1);
+    const scale = targetLongSidePx / Math.max(g1.width, g1.height);
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    const g = await renderFloorPage(page, floor, scale, canvas);
+    const vp = { width: canvas.width, height: canvas.height };
     const ctx = canvas.getContext('2d');
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
     const markerDiam = Math.max(20, Math.min(60, vp.width * 0.016));
     for (const p of floor.placements) {
       const cat = catalogByCode[p.code];
@@ -2700,6 +2862,7 @@
     });
   }
   function openCsv() {
+    if (READONLY) { readonlyNotice(); return; }
     const rows = quotationRows();
     $('#csvOut').value = rows.map(r => `${r.code}\t${r.qty}\t${r.price}`).join('\n');
     renderCsvBundleNotes(rows.bundleNotes, rows.bundleLineUnderCameras);
@@ -2898,7 +3061,7 @@
       app: 'neolife-plan-placement', version: 1,
       name: $('#projectName').value || 'Untitled Project',
       sources: srcPayload,
-      floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })),
+      floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, rotation: f.rotation || 0, crop: f.crop || null, placements: f.placements, zones: f.zones || [] })),
       commissioningPrices,
     };
   }
@@ -2962,6 +3125,7 @@
   // ---------- server-side project storage ("الملفات السابقة") ----------
   let currentServerProjectId = null;
   async function saveProjectToServer() {
+    if (READONLY) { readonlyNotice(); return; }
     const btn = $('#btnSaveProject');
     const origHtml = btn.innerHTML;
     btn.disabled = true;
@@ -3097,7 +3261,7 @@
       const payload = {
         name: ($('#projectName') && $('#projectName').value) || 'Untitled Project',
         sources: Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.bytes])),
-        floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, placements: f.placements, zones: f.zones || [] })),
+        floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, rotation: f.rotation || 0, crop: f.crop || null, placements: f.placements, zones: f.zones || [] })),
         commissioningPrices,
         savedAt: Date.now(),
       };
@@ -3192,6 +3356,7 @@
     $('#pdfPickerCancel').addEventListener('click', closePdfPicker);
     $('#pdfPickerOverlay').addEventListener('click', (e) => { if (e.target.id === 'pdfPickerOverlay') closePdfPicker(); });
     $('#pdfPickerConfirm').addEventListener('click', confirmPdfPicker);
+    initSplitEditor();
     $('#pdfPickerAll').addEventListener('click', () => {
       if (!pdfPickerItems) return;
       pdfPickerItems.forEach(item => { for (let p = 1; p <= item.numPages; p++) item.selected.add(p); });
@@ -3291,6 +3456,16 @@
     $('#zoomIn').addEventListener('click', () => { zoom *= 1.2; applyTransform(); updateMarkerScale(); });
     $('#zoomOut').addEventListener('click', () => { zoom /= 1.2; applyTransform(); updateMarkerScale(); });
     $('#zoomReset').addEventListener('click', fitToContainer);
+    // turn the floor on screen a quarter-turn clockwise — devices and zones turn with it
+    $('#rotateFloor').addEventListener('click', async () => {
+      if (READONLY) { readonlyNotice(); return; }
+      const floor = currentFloor();
+      if (!floor) return;
+      pushHistory();
+      rotateFloorClockwise(floor);
+      await switchFloor(floor.id);
+      scheduleDraftSave();
+    });
     window.addEventListener('resize', () => { if (currentFloor()) fitToContainer(); });
 
     const viewport = $('#viewport');
@@ -3352,6 +3527,7 @@
       const dx = (e.clientX - markerDrag.startX) / zoom;
       const dy = (e.clientY - markerDrag.startY) / zoom;
       if (Math.abs(dx) > 3 || Math.abs(dy) > 3) markerDrag.moved = true;
+      if (READONLY) return; // view-only: markers never move
       if (markerDrag.moved && pageNaturalW && pageNaturalH) {
         const nx = Math.min(Math.max(markerDrag.startPx + dx / pageNaturalW, 0), 1);
         const ny = Math.min(Math.max(markerDrag.startPy + dy / pageNaturalH, 0), 1);
@@ -3366,6 +3542,7 @@
       const md = markerDrag;
       markerDrag = null;
       md.g.classList.remove('dragging');
+      if (READONLY) { if (!md.moved) openPopup(md.floor, md.placement); return; }
       if (md.moved) {
         pushHistory(md.historySnap);
         renderMarkers(); renderFloorStats(); scheduleDraftSave();
@@ -3410,7 +3587,7 @@
       const dx = (e.clientX - zoneShapeDrag.startX) / zoom / pageNaturalW;
       const dy = (e.clientY - zoneShapeDrag.startY) / zoom / pageNaturalH;
       if (Math.abs(dx) > 0.001 || Math.abs(dy) > 0.001) zoneShapeDrag.moved = true;
-      if (zoneShapeDrag.moved) {
+      if (zoneShapeDrag.moved && !READONLY) {
         zoneShapeDrag.zone.shapes = zoneShapeDrag.startShapes.map(ring => ring.map(p => ({ x: p.x + dx, y: p.y + dy })));
         renderZones();
       }
@@ -3453,6 +3630,7 @@
     document.addEventListener('keydown', (e) => {
       const active = document.activeElement;
       const typing = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+      if (READONLY && e.key !== 'Escape') return; // no editing shortcuts for a view-only account
 
       // Ctrl/Cmd+Z = undo, Ctrl/Cmd+Y (or Ctrl/Cmd+Shift+Z) = redo — placements & zones only.
       if (!typing && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) {
