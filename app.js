@@ -3250,7 +3250,7 @@
           <span class="ptime${when.today ? ' today' : ''}">${escapeHtml(when.text)}</span>
           <span class="pby">${escapeHtml(p.updated_by)}</span>
         </div>
-        <div class="prow">${p.versions ? `<button type="button" class="pv-toggle"><i class="fa-solid fa-clock-rotate-left"></i> النسخ السابقة (${p.versions})</button>` : '<span></span>'}<span class="ptotal">${money(p.total)}</span></div>
+        <div class="prow"><button type="button" class="pv-toggle"><i class="fa-solid fa-clock-rotate-left"></i> النسخ السابقة (${p.versions || 0})</button><span class="ptotal">${money(p.total)}</span></div>
         <div class="pversions hidden"></div>`;
       card.addEventListener('click', (e) => { if (e.target.closest('.pversions')) return; openServerProject(p.id); });
       const vt = card.querySelector('.pv-toggle');
