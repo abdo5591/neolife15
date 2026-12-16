@@ -2938,7 +2938,10 @@
       if (!hasPrice && r.code === COMMISSIONING_DAFTRA_CODE) warnings.push('بند COMMISSIONING بدون سعر — أدخل سعر المهندس قبل التصدير');
       else if (!hasPrice && info) warnings.push(`${info.name} (${r.code}) بدون سعر في الكتالوج`);
       else if (hasPrice && unit === 0 && info) warnings.push(`${info.name} (${r.code}) سعره صفر في الكتالوج`);
-      const sub = hasPrice ? unit * r.qty : 0;
+      // Lines the team discounts by hand in Daftra after pasting — mirrored here so the preview's
+      // totals match the real quotation: DETAILED SHOP DRAWINGS is listed at 200 and given 100%.
+      const discountPct = r.code === SHOP_DRAWINGS_CODE ? 100 : 0;
+      const sub = hasPrice ? unit * r.qty * (1 - discountPct / 100) : 0;
       itemTotal += sub;
       const imgSrc = fixed ? (ctx.baseUrl + fixed.img) : (cat && cat.image && imageMap[cat.image]) || '';
       return `<tr class="${i % 2 ? 'dynamic_even' : 'dynamic_odd'}">` +
@@ -2948,7 +2951,7 @@
         `<td class="col-4">${multiline(info && info.description_ar)}</td>` +
         `<td class="col-7">${hasPrice ? num(unit) : '—'}</td>` +
         `<td class="col-6">${escapeHtml(r.qty)}</td>` +
-        `<td class="col-9"></td>` +
+        `<td class="col-9">${discountPct ? discountPct + '%' : ''}</td>` +
         `<td class="col-11">${hasPrice ? num(sub) : '—'}</td></tr>`;
     }).join('');
     const vat = itemTotal * DAFTRA_VAT_RATE;
