@@ -2337,16 +2337,18 @@
     if (legendPinned) closeLegendPanel();
     else openLegend();
   }
+  // The floor chooser is one dropdown line, however many floors the project has: a row of chips
+  // used to wrap onto several lines and push the table itself out of the panel.
   function renderLegendTabs() {
     const bar = $('#legendTabs'); bar.innerHTML = '';
-    floors.forEach(f => {
-      const b = el('button', legendActiveTab === f.id ? 'active' : '', escapeHtml(f.name));
-      b.onclick = () => { legendActiveTab = f.id; renderLegendTabs(); renderLegendBody(); };
-      bar.appendChild(b);
-    });
-    const allBtn = el('button', legendActiveTab === 'all' ? 'active' : '', 'All Floors (combined)');
-    allBtn.onclick = () => { legendActiveTab = 'all'; renderLegendTabs(); renderLegendBody(); };
-    bar.appendChild(allBtn);
+    const sel = el('select', 'legend-floor-select');
+    const opt = (value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; return o; };
+    sel.appendChild(opt('all', `كل الطوابق (مجمّع) — ${floors.length}`));
+    floors.forEach(f => sel.appendChild(opt(f.id, f.name)));
+    if (legendActiveTab !== 'all' && !floors.some(f => f.id === legendActiveTab)) legendActiveTab = 'all';
+    sel.value = legendActiveTab;
+    sel.addEventListener('change', () => { legendActiveTab = sel.value; renderLegendBody(); });
+    bar.appendChild(sel);
   }
   // Groups a floor's placements by (code, room/zone), using the already-existing zoneForPoint()
   // lookup — a placement that doesn't land inside any drawn zone gets '' (shown as "-").

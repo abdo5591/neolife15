@@ -106,16 +106,19 @@
   #legendPanel .legend-head-btns{display:flex;gap:5px;flex:0 0 auto}
   #legendPanel .legend-head-btns button{width:30px;height:30px;font-size:14px;border:none;background:var(--panel-2);border-radius:7px;color:var(--ink-2)}
   #legendPanel .legend-head-btns button:hover{background:var(--border);color:var(--ink)}
-  #legendPanel .modalTabs{gap:5px;margin-bottom:6px;flex-wrap:wrap}
-  #legendPanel .modalTabs button{padding:6px 11px;font-size:12px}
-  #legendPanel #legendBody{overflow:auto}
+  /* Panel layout: header, one-line floor chooser, the table (takes all the room left, scrolls),
+     then compact actions — so the table stays visible at normal browser zoom. */
+  #legendPanel .modalTabs{margin-bottom:6px;flex:0 0 auto;display:block}
+  #legendPanel .legend-floor-select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:13px;background:#fff;color:var(--ink);cursor:pointer}
+  #legendPanel .legend-floor-select:focus{outline:2px solid var(--accent);outline-offset:1px}
+  #legendPanel #legendBody{overflow:auto;flex:1 1 auto;min-height:160px}
   #legendPanel table.legend th{padding:5px 6px;font-size:11px}
   #legendPanel table.legend td{padding:7px 6px;font-size:14px}
   #legendPanel table.legend img,#legendPanel .legend .noimg{width:30px;height:30px;border-radius:5px}
-  #legendPanel .legend-actions{flex-wrap:wrap;gap:8px;margin-top:8px}
-  #legendPanel .legend-actions .btn{flex:0 0 auto;font-size:15px;padding:12px 18px;min-height:44px}
-  #legendPanel .seg-toggle{display:flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;flex:1 1 100%}
-  #legendPanel .seg-btn{flex:1;border:none;background:#f8fafc;color:var(--ink-2);padding:11px 10px;font-size:13.5px;cursor:pointer;font-family:inherit}
+  #legendPanel .legend-actions{flex:0 0 auto;flex-wrap:wrap;gap:6px;margin-top:8px}
+  #legendPanel .legend-actions .btn{flex:1 1 0;font-size:12.5px;padding:8px 10px;min-height:36px;white-space:nowrap}
+  #legendPanel .seg-toggle{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;flex:1 1 100%}
+  #legendPanel .seg-btn{flex:1;border:none;background:#f8fafc;color:var(--ink-2);padding:7px 8px;font-size:12px;cursor:pointer;font-family:inherit;line-height:1.3}
   #legendPanel .seg-btn:not(:last-child){border-inline-end:1px solid var(--border)}
   #legendPanel .seg-btn.active{background:var(--accent);color:#fff;font-weight:600}
   #legendPanel .seg-btn:hover:not(.active){background:#eef2f7}
