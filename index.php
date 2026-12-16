@@ -376,6 +376,20 @@
   .projcard .ptime{font-weight:600}
   .projcard .ptime.today{color:#16a34a}
   .projcard .pby{color:var(--ink-2)}
+  .projcard .pv-toggle{border:1px solid var(--border);background:#fff;color:var(--ink-2);border-radius:8px;padding:3px 8px;font:inherit;font-size:11.5px;cursor:pointer}
+  .projcard .pv-toggle:hover{border-color:var(--accent);color:var(--accent)}
+  .projcard .pversions{margin-top:8px;border-top:1px dashed var(--border);padding-top:6px;cursor:default}
+  .projcard .pv-row{display:flex;align-items:center;gap:8px;font-size:12px;padding:4px 0}
+  .projcard .pv-row span:first-child{flex:1}
+  .projcard .pv-row .pv-total{color:var(--accent);font-weight:600}
+  .projcard .pv-row button{border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:6px;padding:2px 9px;font:inherit;font-size:11.5px;cursor:pointer}
+  .projcard .pv-row button:hover{background:var(--accent);color:#fff}
+  .projcard .pv-empty,.projcard .pv-loading{font-size:12px;color:var(--ink-2);padding:4px 0}
+  #busyOverlay{position:fixed;inset:0;z-index:1000;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;cursor:wait}
+  #busyOverlay.hidden{display:none}
+  #busyOverlay .busy-card{background:#fff;border-radius:14px;padding:22px 30px;display:flex;align-items:center;gap:14px;font-size:16px;font-weight:600;box-shadow:0 20px 50px rgba(0,0,0,.3);direction:rtl}
+  #busyOverlay .busy-card i{font-size:22px;color:var(--accent)}
+  body.readonly #btnSaveCopy{display:none !important}
   .projcard .ptotal{font-weight:700;font-size:13px;color:var(--accent);background:#eaf1ff;border-radius:8px;padding:4px 9px;white-space:nowrap}
   .projects-empty,.projects-loading,.projects-error{color:var(--ink-2);font-size:13px;padding:24px;text-align:center}
   .projects-error{color:var(--danger)}
@@ -521,6 +535,7 @@
   <button class="topbtn" id="btnProjectsPanel"><i class="fa-solid fa-folder-tree"></i> الملفات السابقة</button>
   <button class="topbtn" id="btnLoadProject"><i class="fa-solid fa-folder-open"></i> Load</button>
   <button class="topbtn" id="btnSaveProject"><i class="fa-solid fa-floppy-disk"></i> Save</button>
+  <button class="topbtn" id="btnSaveCopy" title="حفظ كمشروع جديد منفصل (مثلًا تصميم بديل لنفس العميل)"><i class="fa-regular fa-copy"></i></button>
   <button class="topbtn" id="btnDownloadLocal" title="تنزيل نسخة محلية (ملف .json)"><i class="fa-solid fa-download"></i></button>
   <button class="topbtn" id="btnLegend"><i class="fa-solid fa-list-check"></i> Generate Legend</button>
   <button class="topbtn" id="btnCustomize"><i class="fa-solid fa-sliders"></i> تخصيص</button>
@@ -773,6 +788,9 @@
 </div>
 
 <!-- Smart Home Proposal — client name modal -->
+<!-- Full-screen wait while a project loads (showBusy()/hideBusy() in app.js) -->
+<div id="busyOverlay" class="hidden"><div class="busy-card"><i class="fa-solid fa-spinner fa-spin"></i><span id="busyText">جارِ التحميل…</span></div></div>
+
 <!-- Edit one product's price inside the tool (see "manual price corrections" in app.js) -->
 <div id="priceEditOverlay" class="overlay hidden" style="z-index:300">
   <div class="popup bigmodal" style="width:400px;direction:rtl">

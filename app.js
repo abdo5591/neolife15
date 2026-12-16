@@ -2920,6 +2920,26 @@
     return daftraTemplatePromise;
   }
   // Pure: template text + quotation rows + header context -> { html, warnings, total }.
+  // Price of one quotation line, exactly as Daftra will show it. Shared by the preview and by the
+  // project total saved with the project, so the "الملفات السابقة" list and the quotation agree.
+  function quotationLine(r) {
+    const cat = catalogByCode[r.code];
+    // Same rule Daftra applies on paste: an explicit price in the row wins, a blank one
+    // means "use the product's own price".
+    const rawPrice = (r.price !== '' && r.price != null) ? r.price : (cat ? cat.price : '');
+    const unit = parseFloat(rawPrice);
+    const hasPrice = isFinite(unit);
+    // Lines the team discounts by hand in Daftra after pasting — mirrored here so totals match
+    // the real quotation: DETAILED SHOP DRAWINGS is listed at 200 and given 100%.
+    const discountPct = r.code === SHOP_DRAWINGS_CODE ? 100 : 0;
+    const sub = hasPrice ? unit * r.qty * (1 - discountPct / 100) : 0;
+    return { unit, hasPrice, discountPct, sub };
+  }
+  function quotationTotals(rows) {
+    const itemTotal = rows.reduce((sum, r) => sum + quotationLine(r).sub, 0);
+    const vat = itemTotal * DAFTRA_VAT_RATE;
+    return { itemTotal, vat, total: itemTotal + vat };
+  }
   function buildDaftraPreview(tpl, rows, ctx) {
     const num = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     const multiline = (t) => escapeHtml(String(t || '').replace(/\r/g, '').trim()).replace(/\n/g, '<br>');
@@ -2930,18 +2950,10 @@
       const cat = catalogByCode[r.code];
       const info = fixed || cat;
       if (!info) warnings.push(`الكود ${r.code} غير موجود في الكتالوج — سيظهر في دفترة باسمه وسعره هناك`);
-      // Same rule Daftra applies on paste: an explicit price in the row wins, a blank one
-      // means "use the product's own price".
-      const rawPrice = (r.price !== '' && r.price != null) ? r.price : (cat ? cat.price : '');
-      const unit = parseFloat(rawPrice);
-      const hasPrice = isFinite(unit);
+      const { unit, hasPrice, discountPct, sub } = quotationLine(r);
       if (!hasPrice && r.code === COMMISSIONING_DAFTRA_CODE) warnings.push('بند COMMISSIONING بدون سعر — أدخل سعر المهندس قبل التصدير');
       else if (!hasPrice && info) warnings.push(`${info.name} (${r.code}) بدون سعر في الكتالوج`);
       else if (hasPrice && unit === 0 && info) warnings.push(`${info.name} (${r.code}) سعره صفر في الكتالوج`);
-      // Lines the team discounts by hand in Daftra after pasting — mirrored here so the preview's
-      // totals match the real quotation: DETAILED SHOP DRAWINGS is listed at 200 and given 100%.
-      const discountPct = r.code === SHOP_DRAWINGS_CODE ? 100 : 0;
-      const sub = hasPrice ? unit * r.qty * (1 - discountPct / 100) : 0;
       itemTotal += sub;
       const imgSrc = fixed ? (ctx.baseUrl + fixed.img) : (cat && cat.image && imageMap[cat.image]) || '';
       return `<tr class="${i % 2 ? 'dynamic_even' : 'dynamic_odd'}">` +
@@ -3089,7 +3101,7 @@
       $('#emptyState').classList.add('hidden');
       $('#viewport').classList.remove('hidden');
       $('#zoomCtrl').classList.remove('hidden');
-      switchFloor(floors[0].id);
+      return switchFloor(floors[0].id);
     } else {
       $('#emptyState').classList.remove('hidden');
     }
@@ -3107,7 +3119,8 @@
     let payload;
     try { payload = JSON.parse(text); } catch (e) { toast('That file is not a valid project file'); return; }
     currentServerProjectId = null;
-    applyProjectPayload(payload);
+    showBusy('جارِ فتح الملف…');
+    try { await applyProjectPayload(payload); } finally { hideBusy(); }
     toast('Project loaded');
   }
   function startNewProject() {
@@ -3129,8 +3142,26 @@
 
   // ---------- server-side project storage ("الملفات السابقة") ----------
   let currentServerProjectId = null;
-  async function saveProjectToServer() {
+  // A full-screen "please wait" while a project loads, so nobody clicks on a half-loaded plan.
+  function showBusy(text) {
+    $('#busyText').textContent = text || 'جارِ التحميل…';
+    $('#busyOverlay').classList.remove('hidden');
+  }
+  function hideBusy() { $('#busyOverlay').classList.add('hidden'); }
+
+  // The quotation total (incl. VAT) of what's on screen — the figure the list shows.
+  function currentQuotationTotal() {
+    try { return Math.round(quotationTotals(quotationRows()).total * 1000) / 1000; } catch (e) { return null; }
+  }
+  async function saveProjectToServer(asCopy) {
     if (READONLY) { readonlyNotice(); return; }
+    if (asCopy === true) {
+      const base = ($('#projectName').value || 'Untitled Project').trim();
+      const name = prompt('اسم النسخة الجديدة:', base + ' (نسخة)');
+      if (name === null) return;
+      $('#projectName').value = name.trim() || base + ' (نسخة)';
+      currentServerProjectId = null; // saved as a new project from here on
+    } else asCopy = false;
     const btn = $('#btnSaveProject');
     const origHtml = btn.innerHTML;
     btn.disabled = true;
@@ -3140,13 +3171,14 @@
       const res = await fetch('/projects.php', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: currentServerProjectId, name: payload.name, data: payload }),
+        body: JSON.stringify({ id: currentServerProjectId, name: payload.name, data: payload, total: currentQuotationTotal() }),
       });
       if (res.status === 401) { toast('انتهت الجلسة — يرجى تسجيل الدخول من جديد'); setTimeout(() => location.reload(), 1200); return; }
       const result = await res.json();
       if (!res.ok || !result.ok) { toast('تعذر الحفظ على السيرفر: ' + (result.error || res.status)); return; }
       currentServerProjectId = result.id;
-      toast('تم الحفظ على السيرفر');
+      scheduleDraftSave(); // remember the project id in the local copy too
+      toast(asCopy ? 'تم الحفظ كمشروع جديد' : 'تم الحفظ على السيرفر');
     } catch (e) {
       toast('تعذر الحفظ على السيرفر — تحقق من الاتصال وحاول مرة أخرى');
     } finally {
@@ -3218,29 +3250,80 @@
           <span class="ptime${when.today ? ' today' : ''}">${escapeHtml(when.text)}</span>
           <span class="pby">${escapeHtml(p.updated_by)}</span>
         </div>
-        <div class="prow"><span></span><span class="ptotal">${money(p.total)}</span></div>`;
-      card.addEventListener('click', () => openServerProject(p.id));
+        <div class="prow">${p.versions ? `<button type="button" class="pv-toggle"><i class="fa-solid fa-clock-rotate-left"></i> النسخ السابقة (${p.versions})</button>` : '<span></span>'}<span class="ptotal">${money(p.total)}</span></div>
+        <div class="pversions hidden"></div>`;
+      card.addEventListener('click', (e) => { if (e.target.closest('.pversions')) return; openServerProject(p.id); });
+      const vt = card.querySelector('.pv-toggle');
+      if (vt) vt.addEventListener('click', (e) => { e.stopPropagation(); toggleProjectVersions(p, card); });
       body.appendChild(card);
     });
   }
   async function openServerProject(id) {
-    if (floors.length && !confirm('فتح مشروع آخر سيستبدل العمل الحالي في الشاشة (نسختك المحلية المحفوظة تبقى كما هي). متابعة؟')) return;
-    const body = $('#projectsBody');
-    const prevHtml = body.innerHTML;
-    body.innerHTML = '<div class="projects-loading"><i class="fa-solid fa-spinner fa-spin"></i> جارِ فتح المشروع...</div>';
+    if (floors.length && !confirm('فتح مشروع آخر سيستبدل العمل الحالي في الشاشة (نسختك المحلية المحفوظة تبقى في المتصفح حتى تحفظ أو تبدأ مشروعًا جديدًا). متابعة؟')) return;
+    showBusy('جارِ فتح المشروع…');
     try {
       const res = await fetch('/projects.php?action=get&id=' + encodeURIComponent(id));
-      if (res.status === 401) { body.innerHTML = '<div class="projects-error">انتهت الجلسة — يرجى تسجيل الدخول من جديد</div>'; return; }
+      if (res.status === 401) { toast('انتهت الجلسة — يرجى تسجيل الدخول من جديد'); return; }
       const result = await res.json();
-      if (!res.ok || !result.ok) { body.innerHTML = prevHtml; toast('تعذر فتح المشروع'); return; }
-      currentServerProjectId = result.project.id;
-      applyProjectPayload(result.project.data);
+      if (!res.ok || !result.ok) { toast('تعذر فتح المشروع'); return; }
       closeProjectsPanel();
+      showBusy('جارِ عرض المخطط…');
+      currentServerProjectId = result.project.id;
+      await applyProjectPayload(result.project.data);
+      scheduleDraftSave();
       toast('تم فتح المشروع');
+      // a project saved before totals followed the quotation shows a different figure in the
+      // list — correct the stored total (only the total) so the list matches the quotation
+      const t = currentQuotationTotal();
+      if (!READONLY && t != null && Math.abs(t - (result.project.total || 0)) > 0.0005) {
+        fetch('/projects.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: result.project.id, total: t, total_only: true }) }).catch(() => {});
+      }
     } catch (e) {
-      body.innerHTML = prevHtml;
-      toast('تعذر الاتصال بالسيرفر');
+      toast('تعذر فتح المشروع — تحقق من الاتصال');
+    } finally {
+      hideBusy();
     }
+  }
+  // An earlier save of a project: opened on screen as that project, so Save makes it the
+  // current version again (the version it replaces is kept in the history too).
+  async function openProjectVersion(projectId, vid, label) {
+    if (!confirm(`فتح النسخة المحفوظة ${label}؟ ستظهر في الشاشة، ولن تصبح هي النسخة الحالية إلا إذا ضغطت Save.`)) return;
+    showBusy('جارِ فتح النسخة…');
+    try {
+      const res = await fetch('/projects.php?action=version&vid=' + encodeURIComponent(vid));
+      const result = await res.json();
+      if (!res.ok || !result.ok) { toast('تعذر فتح النسخة'); return; }
+      closeProjectsPanel();
+      showBusy('جارِ عرض المخطط…');
+      currentServerProjectId = projectId;
+      await applyProjectPayload(result.version.data);
+      scheduleDraftSave();
+      toast(`فُتحت نسخة ${label} — اضغط Save لاعتمادها كنسخة حالية`);
+    } catch (e) {
+      toast('تعذر فتح النسخة — تحقق من الاتصال');
+    } finally {
+      hideBusy();
+    }
+  }
+  async function toggleProjectVersions(p, card) {
+    const box = card.querySelector('.pversions');
+    if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    box.innerHTML = '<div class="pv-loading"><i class="fa-solid fa-spinner fa-spin"></i></div>';
+    try {
+      const res = await fetch('/projects.php?action=versions&id=' + encodeURIComponent(p.id));
+      const result = await res.json();
+      const list = (result && result.versions) || [];
+      if (!list.length) { box.innerHTML = '<div class="pv-empty">لا توجد نسخ سابقة بعد</div>'; return; }
+      box.innerHTML = '';
+      list.forEach(v => {
+        const when = fmtProjectDate(v.saved_at);
+        const row = el('div', 'pv-row', `<span>${escapeHtml(when.text)}</span><span class="pby">${escapeHtml(v.saved_by)}</span><span class="pv-total">${v.total != null ? money(v.total) : ''}</span><button type="button">فتح</button>`);
+        row.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); openProjectVersion(p.id, v.vid, when.text); });
+        box.appendChild(row);
+      });
+    } catch (e) { box.innerHTML = '<div class="pv-empty">تعذر تحميل النسخ</div>'; }
   }
   function closeProjectsPanel() {
     $('#projectsPanel').classList.add('hidden');
@@ -3268,6 +3351,9 @@
         sources: Object.fromEntries(Object.entries(sources).map(([id, s]) => [id, s.bytes])),
         floors: floors.map(f => ({ id: f.id, name: f.name, srcId: f.srcId, pageNum: f.pageNum, rotation: f.rotation || 0, crop: f.crop || null, placements: f.placements, zones: f.zones || [] })),
         commissioningPrices,
+        // which saved project this work is, so Save after a refresh updates it instead of
+        // creating a second copy of it in "الملفات السابقة"
+        serverProjectId: currentServerProjectId,
         savedAt: Date.now(),
       };
       await new Promise((resolve, reject) => {
@@ -3294,6 +3380,7 @@
     } catch (e) { return null; }
   }
   function restoreDraftPayload(payload) {
+    currentServerProjectId = payload.serverProjectId || null;
     sources = {}; floors = []; srcCounter = 0; floorCounter = 0; currentFloorId = null;
     for (const [id, bytes] of Object.entries(payload.sources || {})) {
       sources[id] = { bytes: bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), pdfDoc: null };
@@ -3312,7 +3399,7 @@
       $('#emptyState').classList.add('hidden');
       $('#viewport').classList.remove('hidden');
       $('#zoomCtrl').classList.remove('hidden');
-      switchFloor(floors[0].id);
+      return switchFloor(floors[0].id);
     }
   }
 
@@ -3373,7 +3460,8 @@
       renderPdfPickerBody();
     });
 
-    $('#btnSaveProject').addEventListener('click', saveProjectToServer);
+    $('#btnSaveProject').addEventListener('click', () => saveProjectToServer(false));
+    $('#btnSaveCopy').addEventListener('click', () => saveProjectToServer(true));
     $('#btnDownloadLocal').addEventListener('click', downloadProjectLocal);
     $('#btnLoadProject').addEventListener('click', () => $('#fileInputProject').click());
     $('#fileInputProject').addEventListener('change', (e) => { if (e.target.files[0]) loadProjectFile(e.target.files[0]); e.target.value = ''; });
